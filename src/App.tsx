@@ -13,6 +13,7 @@ import {
   getExtensionStatusLabel,
   useExtensionAssociation,
 } from "./hooks/useExtensionAssociation";
+import { exitApp } from "./lib/exitApp";
 import appIconUrl from "./assets/app-icon.png";
 import "./App.css";
 
@@ -48,6 +49,19 @@ export default function App() {
       // Tauri 웹뷰 밖에서는 창 표시 API를 쓸 수 없습니다.
     }
   }, []);
+
+  // 목록 화면에서는 "ESC 종료" 체크와 관계없이 Esc를 누르면 앱을 종료합니다.
+  // 뷰어가 열려 있을 때는 뷰어 쪽 ESC 처리(종료 또는 목록 복귀)를 따릅니다.
+  useEffect(() => {
+    if (selectedImage) return undefined;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") exitApp();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedImage]);
 
   // 토스트는 App에서 관리합니다. 이미지를 넘길 때 뷰어가 새로 마운트돼도
   // "첫 번째/마지막 이미지 입니다" 같은 알림이 사라지지 않기 위함입니다.

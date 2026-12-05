@@ -19,6 +19,8 @@ interface ViewerToolbarProps {
   onHideTopBarChange: (shouldHide: boolean) => void;
   showNavigator: boolean;
   onShowNavigatorChange: (shouldShow: boolean) => void;
+  escapeExitsApp: boolean;
+  onEscapeExitsAppChange: (shouldExit: boolean) => void;
   extensionStatusKind: ExtensionStatusKind;
   extensionStatusLabel: string;
   extensionStatusTitle: string;
@@ -40,6 +42,8 @@ export default function ViewerToolbar({
   onHideTopBarChange,
   showNavigator,
   onShowNavigatorChange,
+  escapeExitsApp,
+  onEscapeExitsAppChange,
   extensionStatusKind,
   extensionStatusLabel,
   extensionStatusTitle,
@@ -109,6 +113,17 @@ export default function ViewerToolbar({
             onChange={(event) => onHideTopBarChange(event.currentTarget.checked)}
           />
           상단바 숨김
+        </label>
+        <label
+          className="topbar-hide-toggle"
+          title="켜면 ESC를 눌렀을 때 앱을 종료하고, 끄면 목록으로 돌아갑니다"
+        >
+          <input
+            type="checkbox"
+            checked={escapeExitsApp}
+            onChange={(event) => onEscapeExitsAppChange(event.currentTarget.checked)}
+          />
+          ESC 종료
         </label>
       </div>
     </header>

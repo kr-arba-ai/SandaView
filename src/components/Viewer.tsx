@@ -25,16 +25,19 @@ import { useViewerKeyboard } from "../hooks/useViewerKeyboard";
 import { useViewerWheel } from "../hooks/useViewerWheel";
 import type { ExtensionStatusKind } from "../hooks/useExtensionAssociation";
 import {
+  loadEscapeExitsApp,
   loadHideTopBar,
   loadLastFitMode,
   loadShowInfoBar,
   loadShowNavigator,
+  saveEscapeExitsApp,
   saveHideTopBar,
   saveLastFitMode,
   saveShowInfoBar,
   saveShowNavigator,
 } from "../lib/viewerSettings";
 import ViewerToolbar from "./ViewerToolbar";
+import { exitApp } from "../lib/exitApp";
 import { needsPreviewConversion, toSandaAssetUrl } from "../lib/imageFiles";
 import ViewerInfo from "./ViewerInfo";
 import ImageNavigator from "./ImageNavigator";
@@ -116,6 +119,7 @@ export default function Viewer({
   const [isTopBarHovered, setIsTopBarHovered] = useState(false);
   const [showInfoBar, setShowInfoBar] = useState<boolean>(() => loadShowInfoBar());
   const [showNavigator, setShowNavigator] = useState<boolean>(() => loadShowNavigator());
+  const [escapeExitsApp, setEscapeExitsApp] = useState<boolean>(() => loadEscapeExitsApp());
   const [topBarHeight, setTopBarHeight] = useState(54);
 
   // 다른 이미지로 넘어가면 줌/회전/팬 상태를 기본값으로 되돌립니다.
@@ -415,9 +419,24 @@ export default function Viewer({
     saveShowNavigator(shouldShow);
   }, []);
 
+  const toggleEscapeExitsApp = useCallback((shouldExit: boolean) => {
+    setEscapeExitsApp(shouldExit);
+    saveEscapeExitsApp(shouldExit);
+  }, []);
+
+  // ESC 동작: "ESC 종료"가 켜져 있으면 앱을 종료하고, 아니면 목록으로 돌아갑니다.
+  // "목록으로" 버튼은 설정과 관계없이 항상 목록으로 돌아갑니다.
+  const handleEscape = useCallback(() => {
+    if (escapeExitsApp) {
+      exitApp();
+    } else {
+      onClose();
+    }
+  }, [escapeExitsApp, onClose]);
+
   useViewerKeyboard({
     isDeleteConfirmOpen,
-    onClose,
+    onEscape: handleEscape,
     onPreviousImage: showPreviousImage,
     onNextImage: showNextImage,
     onFirstImage: showFirstImage,
@@ -528,6 +547,8 @@ export default function Viewer({
         onHideTopBarChange={toggleHideTopBar}
         showNavigator={showNavigator}
         onShowNavigatorChange={toggleShowNavigator}
+        escapeExitsApp={escapeExitsApp}
+        onEscapeExitsAppChange={toggleEscapeExitsApp}
         extensionStatusKind={extensionStatusKind}
         extensionStatusLabel={extensionStatusLabel}
         extensionStatusTitle={extensionStatusTitle}

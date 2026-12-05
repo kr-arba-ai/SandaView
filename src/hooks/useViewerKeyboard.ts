@@ -15,11 +15,11 @@ import type { FitMode } from "../lib/viewerMath";
  * - 1 / 2 / 3 : 전체 맞춤 / 세로 맞춤 / 가로 맞춤
  * - R: 시계 방향으로 90도 회전
  * - Tab: 하단 정보바 켜기/끄기
- * - Esc: 목록으로 돌아가기
+ * - Esc: 목록으로 돌아가기 (또는 "ESC 종료" 설정이 켜져 있으면 앱 종료)
  */
 interface UseViewerKeyboardOptions {
   isDeleteConfirmOpen: boolean;
-  onClose: () => void;
+  onEscape: () => void;
   onPreviousImage: () => void;
   onNextImage: () => void;
   onFirstImage: () => void;
@@ -37,7 +37,7 @@ interface UseViewerKeyboardOptions {
 
 export function useViewerKeyboard({
   isDeleteConfirmOpen,
-  onClose,
+  onEscape,
   onPreviousImage,
   onNextImage,
   onFirstImage,
@@ -74,7 +74,7 @@ export function useViewerKeyboard({
         event.preventDefault();
         onToggleInfoBar();
       } else if (event.key === "Escape") {
-        onClose();
+        onEscape();
       } else if (event.key === "Home") {
         event.preventDefault();
         onFirstImage();
@@ -110,7 +110,7 @@ export function useViewerKeyboard({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
     isDeleteConfirmOpen,
-    onClose,
+    onEscape,
     onPreviousImage,
     onNextImage,
     onFirstImage,
