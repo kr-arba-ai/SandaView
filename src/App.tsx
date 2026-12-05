@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import ThumbnailGrid from "./components/ThumbnailGrid";
 import Viewer from "./components/Viewer";
 import CenterToast from "./components/CenterToast";
+import ExtensionStatusButton from "./components/ExtensionStatusButton";
 import { useImageFolder } from "./hooks/useImageFolder";
 import { useDragAndDropPaths } from "./hooks/useDragAndDropPaths";
 import { useExternalOpenEvents } from "./hooks/useExternalOpenEvents";
+import {
+  getExtensionStatusKind,
+  getExtensionStatusLabel,
+  useExtensionAssociation,
+} from "./hooks/useExtensionAssociation";
 import appIconUrl from "./assets/app-icon.png";
 import "./App.css";
 
@@ -45,6 +52,30 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // 확장자 연결 상태: 완전히 연결돼 있으면 버튼을 숨깁니다.
+  // 연결돼 있지 않으면 버튼을 표시하고, 클릭하면 Windows 기본 앱 설정 창을 엽니다.
+  const extensionStatus = useExtensionAssociation();
+  const extensionStatusKind = getExtensionStatusKind(extensionStatus);
+  const extensionStatusLabel = getExtensionStatusLabel(extensionStatusKind, extensionStatus);
+  const extensionStatusTitle =
+    extensionStatusKind === "connected"
+      ? "모든 이미지 확장자가 Sanda View에 연결되어 있습니다"
+      : extensionStatusKind === "partial" && extensionStatus
+        ? `연결됨: ${extensionStatus.associatedExtensions.join(", ")}\n클릭하면 Windows 기본 앱 설정을 엽니다`
+        : "클릭하면 Windows 기본 앱 설정을 엽니다";
+
+  const handleExtensionAssociationClick = useCallback(async () => {
+    if (extensionStatusKind === "connected") {
+      showToastMessage("이미지 확장자가 연결되어 있습니다");
+      return;
+    }
+    try {
+      await openUrl("ms-settings:defaultapps");
+    } catch {
+      showToastMessage("Windows 기본 앱 설정에서 Sanda View를 선택해 주세요");
+    }
+  }, [extensionStatusKind, showToastMessage]);
+
   useDragAndDropPaths(openDroppedPath);
   useExternalOpenEvents(openDroppedPath);
 
@@ -59,6 +90,10 @@ export default function App() {
           onNavigate={setSelectedIndex}
           onDeleted={removeImage}
           showToastMessage={showToastMessage}
+          extensionStatusKind={extensionStatusKind}
+          extensionStatusLabel={extensionStatusLabel}
+          extensionStatusTitle={extensionStatusTitle}
+          onExtensionAssociationClick={handleExtensionAssociationClick}
         />
         <CenterToast text={toast?.text ?? null} />
       </>
@@ -85,6 +120,12 @@ export default function App() {
           폴더 열기
         </button>
         <span className="toolbar-status">{statusText}</span>
+        <ExtensionStatusButton
+          kind={extensionStatusKind}
+          label={extensionStatusLabel}
+          title={extensionStatusTitle}
+          onClick={handleExtensionAssociationClick}
+        />
       </header>
 
       {errorMessage && <div className="error">{errorMessage}</div>}

@@ -20,6 +20,7 @@ import {
 import { useStageSize } from "../hooks/useStageSize";
 import { useViewerKeyboard } from "../hooks/useViewerKeyboard";
 import { useViewerWheel } from "../hooks/useViewerWheel";
+import type { ExtensionStatusKind } from "../hooks/useExtensionAssociation";
 import {
   loadHideTopBar,
   loadLastFitMode,
@@ -62,6 +63,10 @@ interface ViewerProps {
   onNavigate: (index: number) => void;
   onDeleted: (path: string) => void;
   showToastMessage: (text: string) => void;
+  extensionStatusKind: ExtensionStatusKind;
+  extensionStatusLabel: string;
+  extensionStatusTitle: string;
+  onExtensionAssociationClick: () => void;
 }
 
 export default function Viewer({
@@ -71,6 +76,10 @@ export default function Viewer({
   onNavigate,
   onDeleted,
   showToastMessage,
+  extensionStatusKind,
+  extensionStatusLabel,
+  extensionStatusTitle,
+  onExtensionAssociationClick,
 }: ViewerProps) {
   const image = images[index];
   const stageRef = useRef<HTMLDivElement>(null);
@@ -407,6 +416,10 @@ export default function Viewer({
         onClose={onClose}
         hideTopBar={hideTopBar}
         onHideTopBarChange={toggleHideTopBar}
+        extensionStatusKind={extensionStatusKind}
+        extensionStatusLabel={extensionStatusLabel}
+        extensionStatusTitle={extensionStatusTitle}
+        onExtensionAssociationClick={onExtensionAssociationClick}
       />
 
       <div className="viewer-stage" ref={stageRef}>

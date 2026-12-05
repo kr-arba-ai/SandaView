@@ -21,7 +21,7 @@ pub struct ImageInfo {
     pub height: Option<u32>,
 }
 
-const IMAGE_EXTENSIONS: &[&str] = &[
+pub(crate) const IMAGE_EXTENSIONS: &[&str] = &[
     "jpg", "jpeg", "png", "webp", "gif", "bmp", "ico", "tif", "tiff", "avif", "svg",
 ];
 

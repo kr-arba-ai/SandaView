@@ -1,4 +1,6 @@
 import type { FitMode } from "../lib/viewerMath";
+import type { ExtensionStatusKind } from "../hooks/useExtensionAssociation";
+import ExtensionStatusButton from "./ExtensionStatusButton";
 
 /** 뷰어 상단 툴바입니다. */
 interface ViewerToolbarProps {
@@ -15,6 +17,10 @@ interface ViewerToolbarProps {
   onClose: () => void;
   hideTopBar: boolean;
   onHideTopBarChange: (shouldHide: boolean) => void;
+  extensionStatusKind: ExtensionStatusKind;
+  extensionStatusLabel: string;
+  extensionStatusTitle: string;
+  onExtensionAssociationClick: () => void;
 }
 
 export default function ViewerToolbar({
@@ -30,6 +36,10 @@ export default function ViewerToolbar({
   onClose,
   hideTopBar,
   onHideTopBarChange,
+  extensionStatusKind,
+  extensionStatusLabel,
+  extensionStatusTitle,
+  onExtensionAssociationClick,
 }: ViewerToolbarProps) {
   return (
     <header className="viewer-toolbar">
@@ -74,6 +84,12 @@ export default function ViewerToolbar({
         <button type="button" onClick={onClose}>
           목록으로
         </button>
+        <ExtensionStatusButton
+          kind={extensionStatusKind}
+          label={extensionStatusLabel}
+          title={extensionStatusTitle}
+          onClick={onExtensionAssociationClick}
+        />
         <label className="topbar-hide-toggle" title="상단바 숨김 설정">
           <input
             type="checkbox"

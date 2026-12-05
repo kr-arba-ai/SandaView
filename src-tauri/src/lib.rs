@@ -1,5 +1,6 @@
 mod clipboard;
 mod commands;
+mod file_association;
 mod open_file;
 mod scanner;
 mod thumbnail;
@@ -25,7 +26,8 @@ pub fn run() {
             clipboard::copy_image_to_clipboard,
             trash::trash_image,
             watcher::set_watched_folder,
-            open_file::take_pending_open_file
+            open_file::take_pending_open_file,
+            file_association::get_extension_association_status
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application");

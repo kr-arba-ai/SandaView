@@ -297,6 +297,38 @@ button.large {
   cursor: pointer;
 }
 
+/* 확장자 연결 상태 버튼: 완전히 연결되면 렌더링되지 않습니다. */
+.extension-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.toolbar > .extension-status {
+  margin-left: auto;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #777777;
+  flex: none;
+}
+
+.status-dot.is-connected {
+  background-color: #35c48d;
+}
+
+.status-dot.is-partial {
+  background-color: #e3b341;
+}
+
+.status-dot.is-disconnected {
+  background-color: #e05d5d;
+}
+
 .viewer-stage {
   position: relative;
   flex: 1;
