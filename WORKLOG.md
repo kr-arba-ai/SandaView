@@ -208,6 +208,12 @@
 - 이동 모드와 왼쪽 드래그 모두 이미지 경계까지만 이동하도록 제한함.
   이미지 밖으로 끌고 나갈 수 없음.
 
+### README / 스크린샷
+
+- 실제 앱을 실행해 초기화면, 썸네일 그리드, 뷰어 화면을 캡처해 `docs/screenshots/`에 넣음.
+- README를 새로 정리함: 경량 이미지 뷰어, Windows 10/11 지원, 지원 확장자
+  (jpg/jpeg/png/webp/gif/bmp/ico/tif/tiff/avif/svg), 조작법, MSI 설치 방법 포함.
+
 ### 검증
 
 - `npm run build` 통과 (39개 모듈).
