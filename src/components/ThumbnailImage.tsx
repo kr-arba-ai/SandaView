@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import type { ImageInfo } from "../types";
+import { requestThumbnail } from "../lib/thumbnailQueue";
 
 /**
  * 썸네일 한 장을 보여주는 컴포넌트입니다.
  *
- * 화면에 보이는 부분부터 썸네일을 만듭니다. 화면 밖에 있는 이미지는
- * IntersectionObserver로 감지될 때까지 만들지 않습니다.
+ * 화면에 보이는 부분부터 썸네일을 만듭니다. 빠르게 스크롤해서 지나가는
+ * 부분은 보이는 것으로 치지 않고, 화면에 잠깐(150ms) 머물렀을 때만 만듭니다.
  * Rust가 만든 캐시 썸네일을 우선 사용하고, 만들지 못한 형식은
  * 원본 파일을 직접 보여주는 방식으로 폴백합니다.
  */
@@ -15,7 +16,7 @@ export default function ThumbnailImage({ image }: { image: ImageInfo }) {
   const [shouldLoad, setShouldLoad] = useState(false);
   const [thumbnailSrc, setThumbnailSrc] = useState<string | null>(null);
 
-  // 화면에 가까워질 때만 로딩을 시작합니다.
+  // 화면에 잠깐 머물렀을 때만 로딩을 시작합니다. (빠른 스크롤 통과분 제외)
   useEffect(() => {
     const containerElement = containerRef.current;
     if (!containerElement) return undefined;
@@ -24,17 +25,33 @@ export default function ThumbnailImage({ image }: { image: ImageInfo }) {
       return undefined;
     }
 
+    let dwellTimer: number | null = null;
+
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setShouldLoad(true);
-          observer.disconnect();
+        const entry = entries[0];
+        if (!entry) return;
+
+        if (entry.isIntersecting) {
+          if (dwellTimer === null) {
+            dwellTimer = window.setTimeout(() => {
+              setShouldLoad(true);
+              observer.disconnect();
+            }, 150);
+          }
+        } else if (dwellTimer !== null) {
+          window.clearTimeout(dwellTimer);
+          dwellTimer = null;
         }
       },
-      { rootMargin: "240px" },
+      { rootMargin: "120px" },
     );
     observer.observe(containerElement);
-    return () => observer.disconnect();
+
+    return () => {
+      observer.disconnect();
+      if (dwellTimer !== null) window.clearTimeout(dwellTimer);
+    };
   }, []);
 
   useEffect(() => {
@@ -43,7 +60,7 @@ export default function ThumbnailImage({ image }: { image: ImageInfo }) {
     let isCancelled = false;
     setThumbnailSrc(null);
 
-    invoke<string>("get_thumbnail", { path: image.path })
+    requestThumbnail(image.path)
       .then((thumbnailPath) => {
         if (!isCancelled) setThumbnailSrc(convertFileSrc(thumbnailPath));
       })

@@ -23,6 +23,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::scan_images,
             commands::get_thumbnail,
+            commands::clear_thumbnail_cache,
             clipboard::copy_image_to_clipboard,
             trash::trash_image,
             watcher::set_watched_folder,

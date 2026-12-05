@@ -34,3 +34,17 @@ pub async fn get_thumbnail(app: tauri::AppHandle, path: String) -> Result<String
     .await
     .map_err(|err| format!("썸네일 작업을 실행할 수 없습니다: {err}"))?
 }
+
+/// 썸네일 캐시 파일을 모두 지우고 지운 개수를 돌려줍니다. (백그라운드 스레드에서 실행)
+#[tauri::command]
+pub async fn clear_thumbnail_cache(app: tauri::AppHandle) -> Result<usize, String> {
+    let cache_dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|err| format!("캐시 폴더를 찾을 수 없습니다: {err}"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::thumbnail::clear_thumbnail_cache(&cache_dir)
+    })
+    .await
+    .map_err(|err| format!("썸네일 정리 작업을 실행할 수 없습니다: {err}"))?
+}

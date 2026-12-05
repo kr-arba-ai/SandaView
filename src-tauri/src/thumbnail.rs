@@ -26,6 +26,27 @@ fn sanitize_stem(stem: &str) -> String {
     }
 }
 
+/// 캐시된 썸네일 폴더의 파일을 모두 지우고 지운 개수를 돌려줍니다.
+pub fn clear_thumbnail_cache(cache_root: &Path) -> Result<usize, String> {
+    let thumb_dir: PathBuf = cache_root.join("thumbnails");
+    if !thumb_dir.is_dir() {
+        return Ok(0);
+    }
+
+    let mut removed_count = 0;
+    let entries =
+        fs::read_dir(&thumb_dir).map_err(|err| format!("썸네일 폴더를 읽을 수 없습니다: {err}"))?;
+    for entry in entries {
+        let entry =
+            entry.map_err(|err| format!("썸네일 폴더를 읽을 수 없습니다: {err}"))?;
+        let is_file = entry.file_type().map(|kind| kind.is_file()).unwrap_or(false);
+        if is_file && fs::remove_file(entry.path()).is_ok() {
+            removed_count += 1;
+        }
+    }
+    Ok(removed_count)
+}
+
 /// Return the path of a cached JPEG thumbnail for `source`, creating it if needed.
 ///
 /// The cache file name encodes the source size + modification time, so a

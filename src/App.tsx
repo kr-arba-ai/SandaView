@@ -76,6 +76,27 @@ export default function App() {
     }
   }, [extensionStatusKind, showToastMessage]);
 
+  const [thumbnailCacheVersion, setThumbnailCacheVersion] = useState(0);
+  const [isClearingThumbnailCache, setIsClearingThumbnailCache] = useState(false);
+
+  const clearThumbnailCache = useCallback(async () => {
+    if (isClearingThumbnailCache) return;
+    setIsClearingThumbnailCache(true);
+    try {
+      const removedCount = await invoke<number>("clear_thumbnail_cache");
+      setThumbnailCacheVersion((version) => version + 1);
+      showToastMessage(
+        removedCount > 0
+          ? `썸네일 ${removedCount.toLocaleString()}개를 지웠습니다`
+          : "지울 썸네일이 없습니다",
+      );
+    } catch {
+      showToastMessage("썸네일 캐시를 지우지 못했습니다");
+    } finally {
+      setIsClearingThumbnailCache(false);
+    }
+  }, [isClearingThumbnailCache, showToastMessage]);
+
   useDragAndDropPaths(openDroppedPath);
   useExternalOpenEvents(openDroppedPath);
 
@@ -120,6 +141,14 @@ export default function App() {
           폴더 열기
         </button>
         <span className="toolbar-status">{statusText}</span>
+        <button
+          type="button"
+          onClick={clearThumbnailCache}
+          disabled={isClearingThumbnailCache}
+          title="썸네일 캐시 파일을 모두 지웁니다"
+        >
+          썸네일 지우기
+        </button>
         <ExtensionStatusButton
           kind={extensionStatusKind}
           label={extensionStatusLabel}
@@ -134,7 +163,11 @@ export default function App() {
         {isLoading ? (
           <p className="empty">폴더를 읽는 중…</p>
         ) : images.length > 0 ? (
-          <ThumbnailGrid images={images} onOpen={setSelectedIndex} />
+          <ThumbnailGrid
+            images={images}
+            thumbnailCacheVersion={thumbnailCacheVersion}
+            onOpen={setSelectedIndex}
+          />
         ) : (
           <div className="empty">
             <div className="empty-title">
