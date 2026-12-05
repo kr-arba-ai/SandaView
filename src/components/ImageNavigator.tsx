@@ -1,5 +1,4 @@
 import { useState, type PointerEvent as ReactPointerEvent } from "react";
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { getRotatedSize, type Size } from "../lib/viewerMath";
 
 /**
@@ -10,7 +9,8 @@ import { getRotatedSize, type Size } from "../lib/viewerMath";
  * - 전체가 화면에 다 들어갈 때(스크롤 여유 없음)는 렌더링하지 않습니다.
  */
 interface ImageNavigatorProps {
-  imagePath: string;
+  /** 화면에 표시할 이미지 주소(프리뷰 포함) */
+  imageSrc: string;
   naturalSize: Size | null;
   stageSize: Size | null;
   rotationDegrees: number;
@@ -25,7 +25,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 export default function ImageNavigator({
-  imagePath,
+  imageSrc,
   naturalSize,
   stageSize,
   rotationDegrees,
@@ -106,7 +106,7 @@ export default function ImageNavigator({
       >
         <img
           className="navigator-img"
-          src={convertFileSrc(imagePath)}
+          src={imageSrc}
           alt=""
           draggable={false}
         />

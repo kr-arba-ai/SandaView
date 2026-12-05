@@ -9,7 +9,7 @@ import {
   type SyntheticEvent,
   type CSSProperties,
 } from "react";
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import type { ExifInfo, ImageInfo } from "../types";
 import {
   FIT_LABEL,
@@ -35,7 +35,7 @@ import {
   saveShowNavigator,
 } from "../lib/viewerSettings";
 import ViewerToolbar from "./ViewerToolbar";
-import { needsPreviewConversion } from "../lib/imageFiles";
+import { needsPreviewConversion, toSandaAssetUrl } from "../lib/imageFiles";
 import ViewerInfo from "./ViewerInfo";
 import ImageNavigator from "./ImageNavigator";
 import DeleteConfirmModal from "./DeleteConfirmModal";
@@ -152,14 +152,14 @@ export default function Viewer({
       setPreviewSrc(null);
       invoke<string>("get_preview_image", { path: currentImagePath })
         .then((previewPath) => {
-          if (!isCancelled) setPreviewSrc(convertFileSrc(previewPath));
+          if (!isCancelled) setPreviewSrc(toSandaAssetUrl(previewPath));
         })
         .catch(() => {
           // 변환에 실패한 형식은 원본을 보여주지 않고(브라우저가 못 읽음) 알림만 띄웁니다.
           if (!isCancelled) showToastMessage("미리보기를 만들 수 없습니다");
         });
     } else {
-      setPreviewSrc(convertFileSrc(currentImagePath));
+      setPreviewSrc(toSandaAssetUrl(currentImagePath));
     }
 
     invoke<ExifInfo>("get_exif_info", { path: currentImagePath })
@@ -559,7 +559,7 @@ export default function Viewer({
         )}
         {showNavigator && (
           <ImageNavigator
-            imagePath={image.path}
+            imageSrc={previewSrc ?? toSandaAssetUrl(image.path)}
             naturalSize={naturalSize}
             stageSize={stageSize}
             rotationDegrees={rotationDegrees}

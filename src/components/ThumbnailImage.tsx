@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { convertFileSrc } from "@tauri-apps/api/core";
 import type { ImageInfo } from "../types";
 import { requestThumbnail, type ThumbnailPriority } from "../lib/thumbnailQueue";
-import { needsPreviewConversion } from "../lib/imageFiles";
+import { needsPreviewConversion, toSandaAssetUrl } from "../lib/imageFiles";
 
 /**
  * 썸네일 한 장을 보여주는 컴포넌트입니다.
@@ -72,12 +71,12 @@ export default function ThumbnailImage({ image }: { image: ImageInfo }) {
 
     requestThumbnail(image.path, thumbnailPriority)
       .then((thumbnailPath) => {
-        if (!isCancelled) setThumbnailSrc(convertFileSrc(thumbnailPath));
+        if (!isCancelled) setThumbnailSrc(toSandaAssetUrl(thumbnailPath));
       })
       .catch(() => {
         // 변환이 필요한 형식(RAW/HEIC)은 원본 폴백이 깨진 그림이 되므로 플레이스홀더를 유지합니다.
         if (!isCancelled && !needsPreviewConversion(image.path)) {
-          setThumbnailSrc(convertFileSrc(image.path));
+          setThumbnailSrc(toSandaAssetUrl(image.path));
         }
       });
 

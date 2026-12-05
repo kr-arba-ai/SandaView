@@ -144,7 +144,7 @@ sanda-view/
         └── watcher.rs      # 폴더 변경 감시
 ```
 
-Rust 커맨드 ↔ 프론트 통신은 Tauri IPC(`invoke`)로 이뤄지며, 이미지는 Tauri Asset Protocol(`convertFileSrc`)로 표시합니다.
+Rust 커맨드 ↔ 프론트 통신은 Tauri IPC(`invoke`)로 이뤄지며, 이미지는 커스텀 프로토콜(`sandaasset`)로 표시합니다. 이 프로토콜은 캐시 폴더와 사용자가 연 폴더만 허용합니다.
 
 썸네일 캐시는 앱 캐시 폴더(`thumbnails/`)에 `{이름}_{크기}_{수정시각}.jpg` 형태로 저장됩니다. 원본이 바뀌면 캐시 파일명이 달라져 자동으로 새 썸네일이 생성됩니다.
 

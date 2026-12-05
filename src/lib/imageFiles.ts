@@ -101,3 +101,12 @@ export function parentDirOfFile(filePath: string): string {
   const separatorIndex = Math.max(filePath.lastIndexOf("\\"), filePath.lastIndexOf("/"));
   return separatorIndex > 0 ? filePath.slice(0, separatorIndex) : filePath;
 }
+
+/**
+ * 로컬 이미지 파일을 커스텀 프로토콜 주소로 바꿉니다.
+ * Rust 쪽에서 연 폴더와 캐시 폴더만 허용합니다.
+ */
+export function toSandaAssetUrl(filePath: string): string {
+  // Windows에서는 커스텀 프로토콜 주소가 http://<scheme>.localhost/ 형식입니다.
+  return `http://sandaasset.localhost/${encodeURIComponent(filePath)}`;
+}

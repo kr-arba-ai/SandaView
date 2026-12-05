@@ -1,3 +1,4 @@
+mod asset_protocol;
 mod clipboard;
 mod commands;
 mod exif;
@@ -19,6 +20,10 @@ pub fn run() {
             }
         }))
         .manage(open_file::PendingOpenFile(std::sync::Mutex::new(None)))
+        .manage(asset_protocol::AllowedRoots(std::sync::Mutex::new(Vec::new())))
+        .register_uri_scheme_protocol("sandaasset", |ctx, request| {
+            asset_protocol::serve(ctx.app_handle(), &request)
+        })
         .manage(watcher::FolderWatcher(std::sync::Mutex::new(None)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -32,6 +37,7 @@ pub fn run() {
             trash::trash_image,
             watcher::set_watched_folder,
             open_file::take_pending_open_file,
+            asset_protocol::set_open_folder_root,
             file_association::get_extension_association_status,
             file_association::open_default_apps_settings
         ])

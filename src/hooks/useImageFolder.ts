@@ -25,6 +25,12 @@ export function useImageFolder() {
     setErrorMessage(null);
     try {
       const scannedImages = await invoke<ImageInfo[]>("scan_images", { root: rootPath });
+      // 방금 스캔한 폴더만 커스텀 프로토콜로 읽을 수 있게 허용합니다.
+      try {
+        await invoke("set_open_folder_root", { root: rootPath });
+      } catch {
+        // 허용 폴더 등록에 실패해도 목록 표시는 계속합니다.
+      }
       setFolderPath(rootPath);
       setImages(scannedImages);
       return scannedImages;
