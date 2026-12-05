@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sanda View 작업 정리</title>
+    <style>
+      :root {
+        --accent: #2f66b8;
+        --accent-light: #6ea3e3;
+        --bg: #141414;
+        --panel: #1d1d1d;
+        --line: #2e2e2e;
+        --text: #e8e8e8;
+        --muted: #9a9a9a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+        line-height: 1.6;
+      }
+      a { color: var(--accent-light); }
+      .wrap { max-width: 980px; margin: 0 auto; padding: 36px 20px 64px; }
+      header { border-bottom: 1px solid var(--line); padding-bottom: 22px; margin-bottom: 28px; }
+      h1 { margin: 0 0 8px; font-size: 34px; color: var(--accent-light); }
+      h2 { margin: 38px 0 14px; font-size: 22px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+      h3 { margin: 24px 0 8px; font-size: 17px; }
+      p, li { color: #d8d8d8; }
+      .muted { color: var(--muted); }
+      .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 18px 0; }
+      .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+      .card strong { display: block; color: var(--accent-light); margin-bottom: 4px; }
+      table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; background: var(--panel); }
+      th, td { border: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; font-size: 14px; }
+      th { background: #232323; color: #ffffff; }
+      td:first-child { white-space: nowrap; color: var(--muted); }
+      .shots { display: grid; grid-template-columns: 1fr; gap: 18px; }
+      .shots figure { margin: 0; }
+      .shots img { width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+      .shots figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; }
+      ul { margin: 6px 0 14px; padding-left: 22px; }
+      .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
+      .badge.gray { background: #3a3a3a; }
+      footer { margin-top: 44px; border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 13px; }
+      code { background: #2a2a2a; padding: 1px 6px; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <div className="wrap">
+      <header>
+        <h1>Sanda View 작업 정리</h1>
+        <p className="muted">작업 중 지시사항과 반영된 작업사항을 정리한 문서입니다. (2026-12-06)</p>
+        <div className="cards">
+          <div className="card"><strong>플랫폼</strong>Windows 10/11 (64-bit)</div>
+          <div className="card"><strong>기술 스택</strong>Tauri 2 + Rust + React/TypeScript</div>
+          <div className="card"><strong>현재 버전</strong>v0.1.0 (MSI 배포)</div>
+          <div className="card"><strong>MSI 크기</strong>4.68 MiB</div>
+        </div>
+        <p>
+          저장소: <a href="https://github.com/kr-arba-ai/SandaView">github.com/kr-arba-ai/SandaView</a><br />
+          릴리스: <a href="https://github.com/kr-arba-ai/SandaView/releases/tag/v0.1.0">v0.1.0</a> ·
+          <a href="https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.0/Sanda.View_0.1.0_x64_en-US.msi">MSI 다운로드</a>
+        </p>
+      </header>
+
+      <h2>1. 지시사항과 반영 결과</h2>
+      <table>
+        <tr><th>지시사항</th><th>반영 결과</th></tr>
+        <tr><td>기술 스택 정하기</td><td>비교 끝에 Tauri 2 + Rust + React/TypeScript로 확정. React는 필수 아님을 확인하고 유지로 결정.</td></tr>
+        <tr><td>맞춤이 동작하지 않음</td><td>배율을 직접 계산하도록 수정하고 전체/세로/가로 맞춤으로 분리. 이후 전체(1)·세로(2)·가로(3) 순서로 변경하고 마지막 모드를 기억하게 함.</td></tr>
+        <tr><td>슬라이드쇼는 잘 안 씀</td><td>슬라이드쇼 기능을 제거함.</td></tr>
+        <tr><td>휠로 이전/다음 이동</td><td>스크롤 여유가 있을 때만 끝에서 멈췄다가 넘어가고, 여유가 없으면 바로 이동. 가로 휠은 팬하지 않고 탐색에 사용.</td></tr>
+        <tr><td>Ctrl+휠 확대/축소</td><td>커서 기준 줌으로 구현하고 맞춤을 해제함. 다 들어가면 자동으로 가운데 정렬함.</td></tr>
+        <tr><td>가운데 버튼 이동은 빼고 왼쪽 클릭으로</td><td>휠 버튼 이동 기능(클릭 토글/드래그)을 전부 제거하고 왼쪽 드래그로 통일함. 휠 버튼으로는 이동하지 않음.</td></tr>
+        <tr><td>Ctrl+C 복사 토스트, Del 삭제 확인</td><td>Ctrl+C 시 이미지를 비트맵으로 복사하고 가운데 토스트를 띄움. Del은 확인 후 휴지통으로 이동.</td></tr>
+        <tr><td>Home/End/PgUp/PgDn과 경계 토스트</td><td>Home/End로 첫/마지막 이동, PgUp/PgDn으로 이전/다음 이동을 추가함. 경계에서는 순환하고 첫/마지막 토스트를 띄움.</td></tr>
+        <tr><td>마우스 앞/뒤 버튼 적용</td><td>뒤로 버튼은 이전, 앞으로 버튼은 다음 이미지로 이동하게 함.</td></tr>
+        <tr><td>상단바 숨기고 호버 시 표시</td><td>우측 상단 체크박스로 설정 가능하게 하고, 숨기면 상단에 포인터를 가져갈 때 나타남.</td></tr>
+        <tr><td>하단 정보바 숨기고 Tab으로 표시</td><td>기본 숨김으로 바꾸고 Tab으로 켜고 끄게 함. 표시 상태는 저장됨.</td></tr>
+        <tr><td>확대 시 미니맵과 체크박스</td><td>우측 위에 전체 이미지와 보이는 영역을 표시하는 미니맵을 추가하고 체크박스(설정 저장)로 켜고 끔. 클릭/드래그로 위치 이동 가능.</td></tr>
+        <tr><td>미니맵 텍스트 제거, 상단바 아래로 이동</td><td>전체/영역/위치 텍스트를 제거하고, 상단바가 내려오면 그 높이만큼 미니맵을 아래로 이동시킴.</td></tr>
+        <tr><td>미니맵/상단바 텍스트 선택 방지</td><td>뷰어 전체에 텍스트 선택 금지를 적용함.</td></tr>
+        <tr><td>1, 2, 3을 누를 때 모드 토스트</td><td>숫자 키로 맞춤을 바꿀 때 해당 모드 이름을 가운데 토스트로 표시함.</td></tr>
+        <tr><td>파일 열기 추가, 좌우 버튼 제거</td><td>파일 열기 버튼을 추가하고 뷰어 좌우 화살표 버튼을 제거함.</td></tr>
+        <tr><td>폴더에 파일이 생기면 대응</td><td>폴링이 아니라 파일시스템 이벤트(notify)로 변경을 감지하고, 바뀔 때만 재스캔함.</td></tr>
+        <tr><td>코드 모듈화</td><td>계산/훅/컴포넌트/Rust 모듈로 분리하고 설명 주석을 붙임. 빌드 산출물 난독화와 소스 가독성은 별개로 정리함.</td></tr>
+        <tr><td>git으로 작업사항을 남기고 .md로 정리</td><td>프로젝트 안에 git 저장소를 만들고 WORKLOG.md를 작업일지로 사용하기로 함.</td></tr>
+        <tr><td>강조색을 살짝 어두운 푸른색으로</td><td>메인 강조색을 #2F66B8 계열로 통일하고 CSS 변수로 관리함.</td></tr>
+        <tr><td>앱 아이콘과 초기화면 아이콘</td><td>파란 네모 창 모양 아이콘으로 교체하고 초기화면 제목 왼쪽에도 넣음.</td></tr>
+        <tr><td>확장자 연결 감지와 상단바 표시</td><td>연결 상태를 감지해 완전히 연결되면 버튼을 숨기고, 아니면 표시해 Windows 기본 앱 설정 창을 열게 함. Windows 10/11 분기 포함.</td></tr>
+        <tr><td>Windows 전용으로 사용</td><td>번들 대상을 NSIS/MSI로 제한함.</td></tr>
+        <tr><td>MSI로 빌드</td><td>MSI를 빌드해 릴리스 v0.1.0으로 게시함. 업데이트는 새 MSI를 위에 설치하는 방식.</td></tr>
+        <tr><td>오픈소스 공개 여부와 MIT</td><td>MIT는 취소하고 라이선스 없는 상태로 되돌림. 공개 저장소와 라이선스의 차이를 정리함.</td></tr>
+        <tr><td>README와 스크린샷</td><td>실제 앱 캡처로 교체하고 마우스 조작 표와 트러블슈팅(병목 개선/가상화) 섹션을 추가함.</td></tr>
+        <tr><td>RAW/HEIC/AVIF 프리뷰 검증</td><td>샘플을 받아 검증함. AVIF와 HEIC, Canon RAW/CR2/DNG가 열렸고 Blackmagic DNG는 변환 실패 시 플레이스홀더로 표시됨.</td></tr>
+        <tr><td>EXIF 패널과 방향 자동 회전</td><td>정보바에 카메라/촬영 날짜/GPS를 표시하고 썸네일/프리뷰에 방향을 적용함.</td></tr>
+        <tr><td>Asset Protocol 문제 없게 구현</td><td>범위 전체 허용을 끄고, 연 폴더와 캐시만 허용하는 커스텀 프로토콜로 교체함. 다른 드라이브 폴더도 열면 허용됨.</td></tr>
+        <tr><td>검색 등은 필요 없음</td><td>검색/정렬/즐겨찾기/SQLite는 로드맵이 아닌 “구현할지 고민 중인 사항”으로 옮김.</td></tr>
+        <tr><td>시작할 때 흰 화면 색 맞추기</td><td>창 배경색과 HTML 인라인 배경을 앱 배경색(#141414)에 맞춤.</td></tr>
+      </table>
+
+      <h2>2. 작업 타임라인</h2>
+      <h3>초기 결정과 MVP</h3>
+      <ul>
+        <li>플랫폼은 크로스 플랫폼 앱, 핵심은 빠른 탐색/썸네일과 다양한 포맷, 방향은 견고하게 만들기로 결정.</li>
+        <li>Tauri 2 + Rust + React/TypeScript 스택을 선정하고 프로젝트를 생성함.</li>
+        <li>폴더 열기/드래그앤드롭, 재귀 스캔, 썸네일 캐시 그리드, 기본 뷰어를 구현함.</li>
+      </ul>
+
+      <h3>뷰어 조작 다듬기</h3>
+      <ul>
+        <li>맞춤 계산을 수정하고 가로/세로/전체 맞춤과 숫자 키 토스트를 넣음.</li>
+        <li>휠 탐색 규칙을 다듬음: 스크롤 여유가 있을 때만 끝에서 멈춤, 가로 휠 탐색, Ctrl+휠 커서 줌.</li>
+        <li>가운데 버튼 이동은 여러 번 바꿔 최종적으로 제거하고 왼쪽 드래그로 통일함.</li>
+        <li>Home/End, PageUp/PageDown, 마우스 앞/뒤 버튼, 경계 토스트와 순환 이동을 적용함.</li>
+        <li>축소해 다 들어가면 자동 가운데 정렬을 적용함.</li>
+      </ul>
+
+      <h3>UI와 파일 관리</h3>
+      <ul>
+        <li>파일 열기 버튼, 상단바 숨김 체크박스, 하단 정보바 Tab 토글을 추가함.</li>
+        <li>Ctrl+C 복사 토스트와 Delete 휴지통 확인을 구현함.</li>
+        <li>미니맵을 추가한 뒤 정보 텍스트를 빼고, 상단바 아래로 이동하게 하며 클릭/드래그 이동을 붙임.</li>
+        <li>미니맵/상단바 텍스트 선택이 되지 않게 수정함.</li>
+      </ul>
+
+      <h3>성능과 대량 폴더 대응</h3>
+      <ul>
+        <li>스캔/썸네일을 백그라운드로 처리해 창이 멈추지 않게 함.</li>
+        <li>썸네일은 보이는 부분부터, 동시 2개까지만 만들도록 큐를 제한함.</li>
+        <li>빠르게 스쳐 지나가는 부분은 만들지 않도록 했고, 썸네일 지우기 버튼을 추가함.</li>
+        <li>그리드 가상화를 적용해 수천 장 폴더에서도 렌더링 비용을 줄임.</li>
+        <li>폴더 감시로 파일이 생기거나 사라지면 목록을 자동 갱신함.</li>
+      </ul>
+
+      <h3>형식/메타데이터와 배포</h3>
+      <ul>
+        <li>RAW/HEIC 프리뷰 변환과 EXIF 패널, 방향 자동 회전을 구현함.</li>
+        <li>Windows 파일 연결 감지와 기본 앱 설정 창 열기를 구현함.</li>
+        <li>Asset Protocol을 연 폴더+캐시만 허용하는 커스텀 프로토콜로 교체함.</li>
+        <li>MSI를 빌드해 GitHub 릴리스 v0.1.0으로 게시함.</li>
+      </ul>
+
+      <h2>3. 검증 결과</h2>
+      <table>
+        <tr><th>항목</th><th>결과</th></tr>
+        <tr><td>프론트엔드 빌드</td><td><code>npm run build</code> 통과</td></tr>
+        <tr><td>Rust 검사</td><td><code>cargo check</code> 통과</td></tr>
+        <tr><td>AVIF 샘플</td><td>뷰어 표시 확인</td></tr>
+        <tr><td>HEIC 샘플</td><td>WIC 변환 후 표시 확인</td></tr>
+        <tr><td>RAW 샘플</td><td>Canon CR2/DNG 표시 확인. Blackmagic DNG는 변환 실패 시 플레이스홀더 표시</td></tr>
+        <tr><td>대량 폴더</td><td>PNG 4202장 폴더에서 콜드 캐시 테스트. 첫 화면 썸네일이 약 1~2초 안에 나타나고 빠르게 내린 뒤 멈춘 위치도 로딩됨</td></tr>
+        <tr><td>MSI</td><td><code>Sanda View_0.1.0_x64_en-US.msi</code> 생성 (4.68 MiB)</td></tr>
+      </table>
+
+      <h2>4. 스크린샷</h2>
+      <div className="shots">
+        <figure>
+          <img src="screenshots/grid.png" alt="썸네일 그리드" />
+          <figcaption>썸네일 그리드 (가상화 적용)</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/viewer.png" alt="뷰어 화면" />
+          <figcaption>뷰어 화면 (전체 맞춤, 미니맵/상단바 체크박스)</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/home.png" alt="초기 화면" />
+          <figcaption>초기 화면</figcaption>
+        </figure>
+      </div>
+
+      <h2>5. 현재 상태와 보류 사항</h2>
+      <ul>
+        <li><span className="badge">완료</span> MVP, 뷰어 조작, 파일 연결, RAW/HEIC 프리뷰, EXIF 패널/자동 회전, 그리드 가상화, 커스텀 프로토콜, MSI 릴리스</li>
+        <li><span className="badge gray">보류/고민</span> 정렬/검색/필터, 즐겨찾기·태그(SQLite) — 지금은 필요하지 않다고 판단</li>
+        <li>업데이트는 새 버전 MSI를 위에 설치하는 방식이며, 자동 업데이터는 아직 없음.</li>
+      </ul>
+
+      <footer>
+        <p>이 문서는 작업 중 지시사항과 작업사항을 한데 정리한 요약입니다. 자세한 날짜별 기록은 <a href="../WORKLOG.md">WORKLOG.md</a>를 참고하세요.</p>
+      </footer>
+    </div>
+  </body>
+</html>

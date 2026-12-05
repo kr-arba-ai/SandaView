@@ -355,6 +355,11 @@
   다운로드: https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.0/Sanda.View_0.1.0_x64_en-US.msi
   (업로드 시 파일명의 공백은 GitHub에서 점으로 바뀜)
 
+### HTML 작업 정리 / 릴리즈 본문 수정
+
+- 작업 중 지시사항과 작업사항을 `docs/work-summary.html`로 정리함.
+- GitHub 릴리스 본문의 한글이 깨져 있어 UTF-8로 다시 올려 바로잡음.
+
 ### 검증
 
 - `npm run build` 통과 (52개 모듈).
