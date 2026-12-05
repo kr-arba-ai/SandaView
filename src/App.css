@@ -71,16 +71,10 @@ button.large {
   gap: 8px;
 }
 
-.brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  background-color: var(--accent);
-  color: #ffffff;
-  font-weight: 800;
+.brand-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
 }
 
 .brand-name {
@@ -126,6 +120,18 @@ button.large {
   margin: 0;
   font-size: 42px;
   color: var(--accent-light);
+}
+
+.empty-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.empty-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
 }
 
 .empty p {

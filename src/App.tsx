@@ -4,6 +4,8 @@ import Viewer from "./components/Viewer";
 import CenterToast from "./components/CenterToast";
 import { useImageFolder } from "./hooks/useImageFolder";
 import { useDragAndDropPaths } from "./hooks/useDragAndDropPaths";
+import { useExternalOpenEvents } from "./hooks/useExternalOpenEvents";
+import appIconUrl from "./assets/app-icon.png";
 import "./App.css";
 
 /**
@@ -44,6 +46,7 @@ export default function App() {
   }, [toast]);
 
   useDragAndDropPaths(openDroppedPath);
+  useExternalOpenEvents(openDroppedPath);
 
   if (selectedImage && selectedIndex !== null) {
     return (
@@ -72,7 +75,7 @@ export default function App() {
     <div className="app">
       <header className="toolbar">
         <div className="brand">
-          <span className="brand-mark">S</span>
+          <img className="brand-icon" src={appIconUrl} alt="" />
           <span className="brand-name">Sanda View</span>
         </div>
         <button type="button" onClick={openImageFileDialog}>
@@ -93,7 +96,10 @@ export default function App() {
           <ThumbnailGrid images={images} onOpen={setSelectedIndex} />
         ) : (
           <div className="empty">
-            <h1>Sanda View</h1>
+            <div className="empty-title">
+              <img className="empty-icon" src={appIconUrl} alt="" />
+              <h1>Sanda View</h1>
+            </div>
             <p>가볍고 빠른 이미지 뷰어</p>
             <p className="empty-hint">
               JPG · PNG · WebP · GIF · BMP · ICO · TIFF · AVIF · SVG

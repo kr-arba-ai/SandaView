@@ -28,6 +28,7 @@ rayon = "1"
 arboard = { version = "3", features = ["wayland-data-control"] }
 trash = "3"
 notify = "8"
+tauri-plugin-single-instance = "2"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "ico", "tiff", "rayon"] }
 
 

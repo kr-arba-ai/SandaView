@@ -1,5 +1,6 @@
 mod clipboard;
 mod commands;
+mod open_file;
 mod scanner;
 mod thumbnail;
 mod trash;
@@ -7,7 +8,14 @@ mod watcher;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        // 단일 실행: 두 번째로 실행하면 새 창을 만들지 않고 파일 경로만 넘깁니다.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if let Some(path) = open_file::image_path_from_args(&argv) {
+                open_file::queue_open_file(app, path);
+            }
+        }))
+        .manage(open_file::PendingOpenFile(std::sync::Mutex::new(None)))
         .manage(watcher::FolderWatcher(std::sync::Mutex::new(None)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -16,8 +24,17 @@ pub fn run() {
             commands::get_thumbnail,
             clipboard::copy_image_to_clipboard,
             trash::trash_image,
-            watcher::set_watched_folder
+            watcher::set_watched_folder,
+            open_file::take_pending_open_file
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("error while running tauri application");
+
+    // 파일 연결로 더블클릭해 실행된 경우: 인자로 넘어온 파일을 열어 대기열에 넣습니다.
+    let command_line_args: Vec<String> = std::env::args().collect();
+    if let Some(path) = open_file::image_path_from_args(&command_line_args) {
+        open_file::queue_open_file(app.handle(), path);
+    }
+
+    app.run(|_app_handle, _event| {});
 }

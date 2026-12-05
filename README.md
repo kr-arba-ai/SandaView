@@ -34,6 +34,7 @@ sanda-view/
 │   ├── hooks/
 │   │   ├── useImageFolder.ts     # 폴더 스캔/선택 상태
 │   │   ├── useDragAndDropPaths.ts# 드래그앤드롭 경로 수신
+│   │   ├── useExternalOpenEvents.ts# 파일 연결로 열린 파일 처리
 │   │   ├── useStageSize.ts       # 스테이지 크기 실시간 추적
 │   │   ├── useViewerKeyboard.ts  # 키보드 단축키
 │   │   └── useViewerWheel.ts     # 휠 팬/이미지 탐색
@@ -50,6 +51,7 @@ sanda-view/
         ├── scanner.rs            # 재귀 스캔 + 헤더에서 크기 읽기
         ├── thumbnail.rs          # 320px JPEG 썸네일 생성/디스크 캐시
         ├── clipboard.rs          # Ctrl+C 이미지 복사
+        ├── open_file.rs          # 파일 연결로 열린 파일 (실행 인자/대기열)
         ├── trash.rs              # 휴지통으로 이동
         └── watcher.rs            # 폴더 변경 감시 (notify 이벤트)
 ```
@@ -80,6 +82,7 @@ WORKLOG에 한 항목을 추가하고 관련 커밋을 함께 남기는 것을 �
 ## 현재 상태 (MVP 1단계)
 
 - [x] 파일/폴더 열기 (다이얼로그 + 드래그앤드롭)
+- [x] Windows 파일 연결 (설치본에서 이미지 파일을 Sanda View로 열기, 단일 실행)
 - [x] 재귀 스캔, 이미지 크기(해상도)/용량/수정일 수집
 - [x] 썸네일 그리드 (Rust 디코딩 + 디스크 캐시, 실패 시 원본 폴백)
 - [x] 폴더 감시: 파일 생성/삭제 시 자동 재스캔 (이벤트 기반, 계속 스캔하는 폴링 아님)

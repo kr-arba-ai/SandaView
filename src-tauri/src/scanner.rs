@@ -31,6 +31,11 @@ fn extension_of(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// 경로가 지원하는 이미지 파일인지 알려줍니다. (파일 연결 등에서 사용)
+pub fn is_image_path(path: &Path) -> bool {
+    IMAGE_EXTENSIONS.contains(&extension_of(path).as_str())
+}
+
 fn image_info(path: &Path) -> ImageInfo {
     let metadata = std::fs::metadata(path).ok();
     let extension = extension_of(path);
@@ -78,7 +83,7 @@ pub fn scan_images(root: &str) -> Result<Vec<ImageInfo>, String> {
         .filter_map(|entry| entry.ok())
         .filter(|entry| entry.file_type().is_file())
         .map(|entry| entry.path().to_path_buf())
-        .filter(|path| IMAGE_EXTENSIONS.contains(&extension_of(path).as_str()))
+        .filter(|path| is_image_path(path))
         .collect();
 
     files.sort_by(|a, b| {
