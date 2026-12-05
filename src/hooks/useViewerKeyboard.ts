@@ -12,7 +12,7 @@ import type { FitMode } from "../lib/viewerMath";
  * - PageUp / PageDown: 이전/다음 이미지
  * - Home / End: 첫 번째/마지막 이미지
  * - + / - : 확대/축소
- * - 1 / 2 / 3 : 가로 맞춤 / 세로 맞춤 / 전체 맞춤
+ * - 1 / 2 / 3 : 전체 맞춤 / 세로 맞춤 / 가로 맞춤
  * - R: 시계 방향으로 90도 회전
  * - Tab: 하단 정보바 켜기/끄기
  * - Esc: 목록으로 돌아가기
@@ -95,12 +95,12 @@ export function useViewerKeyboard({
         onZoomIn();
       } else if (event.key === "-") {
         onZoomOut();
-      } else if (event.key === "1") {
-        onApplyFitMode("width");
+      } else if (event.key === "1" || event.key === "0") {
+        onApplyFitMode("all");
       } else if (event.key === "2") {
         onApplyFitMode("height");
-      } else if (event.key === "3" || event.key === "0") {
-        onApplyFitMode("all");
+      } else if (event.key === "3") {
+        onApplyFitMode("width");
       } else if (event.key === "r" || event.key === "R") {
         onRotateClockwise();
       }

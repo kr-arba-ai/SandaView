@@ -62,24 +62,24 @@ export default function ViewerToolbar({
         <div className="fit-group">
           <button
             type="button"
-            className={fitMode === "width" ? "active" : undefined}
-            onClick={() => onApplyFitMode("width")}
+            className={fitMode === "all" ? "active" : undefined}
+            onClick={() => onApplyFitMode("all")}
           >
-            가로 맞춤
+            전체
           </button>
           <button
             type="button"
             className={fitMode === "height" ? "active" : undefined}
             onClick={() => onApplyFitMode("height")}
           >
-            세로 맞춤
+            세로
           </button>
           <button
             type="button"
-            className={fitMode === "all" ? "active" : undefined}
-            onClick={() => onApplyFitMode("all")}
+            className={fitMode === "width" ? "active" : undefined}
+            onClick={() => onApplyFitMode("width")}
           >
-            전체 맞춤
+            가로
           </button>
         </div>
         <button type="button" onClick={onRotateClockwise}>

@@ -80,10 +80,37 @@ pub fn get_or_create_thumbnail(cache_root: &Path, source: &str) -> Result<String
     // sideways until then.
     let image = image::open(src).map_err(|err| format!("이미지를 열 수 없습니다: {err}"))?;
     let thumbnail = image.thumbnail(THUMBNAIL_MAX_SIZE, THUMBNAIL_MAX_SIZE);
+
+    // 동시에 같은 이미지를 요청할 수 있으므로 임시 파일에 먼저 저장한 뒤 교체합니다.
+    let unique_suffix = format!(
+        "{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0)
+    );
+    let temp_dest = thumb_dir.join(format!(
+        "{}_{}_{}_{}.tmp.jpg",
+        sanitize_stem(&stem),
+        size,
+        modified,
+        unique_suffix
+    ));
     thumbnail
         .to_rgb8()
-        .save(&dest)
+        .save(&temp_dest)
         .map_err(|err| format!("썸네일을 저장할 수 없습니다: {err}"))?;
 
-    Ok(dest.to_string_lossy().into_owned())
+    match fs::rename(&temp_dest, &dest) {
+        Ok(()) => Ok(dest.to_string_lossy().into_owned()),
+        Err(err) => {
+            let _ = fs::remove_file(&temp_dest);
+            if dest.is_file() {
+                Ok(dest.to_string_lossy().into_owned())
+            } else {
+                Err(format!("썸네일을 저장할 수 없습니다: {err}"))
+            }
+        }
+    }
 }
