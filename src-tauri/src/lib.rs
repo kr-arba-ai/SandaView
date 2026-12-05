@@ -13,12 +13,18 @@ mod watcher;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
-        // 단일 실행: 두 번째로 실행하면 새 창을 만들지 않고 파일 경로만 넘깁니다.
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            if let Some(path) = open_file::image_path_from_args(&argv) {
-                open_file::queue_open_file(app, path);
+        // 창은 숨김 상태로 시작합니다. 저장된 위치/크기를 복원한 뒤 표시해
+        // 기본 크기로 떴다가 이동하는 깜빡임을 없앱니다.
+        .setup(|app| {
+            use tauri::Manager;
+            use tauri_plugin_window_state::WindowExt;
+
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.restore_state(tauri_plugin_window_state::StateFlags::all());
+                let _ = window.show();
             }
-        }))
+            Ok(())
+        })
         .manage(open_file::PendingOpenFile(std::sync::Mutex::new(None)))
         .manage(asset_protocol::AllowedRoots(std::sync::Mutex::new(Vec::new())))
         .register_uri_scheme_protocol("sandaasset", |ctx, request| {

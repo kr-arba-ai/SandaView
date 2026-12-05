@@ -58,6 +58,7 @@ button.large {
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
   padding: 10px 16px;
@@ -83,6 +84,7 @@ button.large {
 }
 
 .toolbar-status {
+  min-width: 0;
   color: #9a9a9a;
   font-size: 13px;
   overflow: hidden;
@@ -287,8 +289,11 @@ button.large {
 .viewer-actions {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
 }
 
 .viewer-actions button.active {

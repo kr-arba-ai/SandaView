@@ -28,7 +28,6 @@ rayon = "1"
 arboard = { version = "3", features = ["wayland-data-control"] }
 trash = "3"
 notify = "8"
-tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
 rawler = "0.8"
 kamadak-exif = "0.5"

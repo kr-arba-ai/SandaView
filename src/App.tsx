@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import ThumbnailGrid from "./components/ThumbnailGrid";
 import Viewer from "./components/Viewer";
 import CenterToast from "./components/CenterToast";
@@ -36,6 +37,17 @@ export default function App() {
     closeViewer,
     removeImage,
   } = useImageFolder();
+
+  // 창은 숨김 상태로 시작합니다. 복원이 끝난 뒤 표시되도록 마운트 때 한 번 더 표시합니다.
+  useEffect(() => {
+    try {
+      void getCurrentWindow()
+        .show()
+        .catch(() => undefined);
+    } catch {
+      // Tauri 웹뷰 밖에서는 창 표시 API를 쓸 수 없습니다.
+    }
+  }, []);
 
   // 토스트는 App에서 관리합니다. 이미지를 넘길 때 뷰어가 새로 마운트돼도
   // "첫 번째/마지막 이미지 입니다" 같은 알림이 사라지지 않기 위함입니다.

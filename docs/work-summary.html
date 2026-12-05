@@ -56,8 +56,8 @@
         <div class="cards">
           <div class="card"><strong>플랫폼</strong>Windows 10/11 (64-bit)</div>
           <div class="card"><strong>기술 스택</strong>Tauri 2 + Rust + React/TypeScript</div>
-          <div class="card"><strong>현재 버전</strong>v0.1.1 (MSI 배포)</div>
-          <div class="card"><strong>MSI 크기</strong>4.71 MiB</div>
+          <div class="card"><strong>현재 버전</strong>v0.1.0 (MSI 배포)</div>
+          <div class="card"><strong>MSI 크기</strong>4.70 MiB</div>
         </div>
         <p>
           저장소: <a href="https://github.com/kr-arba-ai/SandaView">github.com/kr-arba-ai/SandaView</a><br />
@@ -101,6 +101,9 @@
         <tr><td>검색 등은 필요 없음</td><td>검색/정렬/즐겨찾기/SQLite는 로드맵이 아닌 “구현할지 고민 중인 사항”으로 옮김.</td></tr>
         <tr><td>시작할 때 흰 화면 색 맞추기</td><td>창 배경색과 HTML 인라인 배경을 앱 배경색(#141414)에 맞춤.</td></tr>
         <tr><td>창 위치 저장이 안 됨</td><td>window-state 플러그인으로 창 위치/크기/최대화 상태를 저장해 재실행 때 복원하게 함.</td></tr>
+        <tr><td>기본 크기로 떴다가 원래 위치로 이동함</td><td>창을 숨김으로 시작하고, 저장된 위치로 복원한 뒤 표시하게 수정함.</td></tr>
+        <tr><td>다중 실행</td><td>단일 실행 제한을 풀어 여러 개를 동시에 실행할 수 있게 함. 위치는 마지막으로 꺼진 창 기준.</td></tr>
+        <tr><td>최소 창 크기를 더 작게</td><td>최소 크기를 420×320으로 줄이고 툴바가 줄바꿈되게 함. 툴바가 커지면 측정된 높이만큼 미니맵도 아래로 이동함.</td></tr>
       </table>
 
       <h2>2. 작업 타임라인</h2>
@@ -126,6 +129,7 @@
         <li>Ctrl+C 복사 토스트와 Delete 휴지통 확인을 구현함.</li>
         <li>미니맵을 추가한 뒤 정보 텍스트를 빼고, 상단바 아래로 이동하게 하며 클릭/드래그 이동을 붙임.</li>
         <li>미니맵/상단바 텍스트 선택이 되지 않게 수정함.</li>
+        <li>창이 기본 크기로 떴다 이동하는 깜빡임을 없애고, 다중 실행과 작은 최소 창 크기를 지원함.</li>
         <li>창 위치/크기/최대화 상태를 저장해 재실행 때 복원하게 함.</li>
       </ul>
 
@@ -155,7 +159,7 @@
         <tr><td>HEIC 샘플</td><td>WIC 변환 후 표시 확인</td></tr>
         <tr><td>RAW 샘플</td><td>Canon CR2/DNG 표시 확인. Blackmagic DNG는 변환 실패 시 플레이스홀더 표시</td></tr>
         <tr><td>대량 폴더</td><td>PNG 4202장 폴더에서 콜드 캐시 테스트. 첫 화면 썸네일이 약 1~2초 안에 나타나고 빠르게 내린 뒤 멈춘 위치도 로딩됨</td></tr>
-        <tr><td>MSI</td><td><code>Sanda View_0.1.1_x64_en-US.msi</code> 생성 (4.71 MiB)</td></tr>
+        <tr><td>MSI</td><td><code>Sanda View_0.1.0_x64_en-US.msi</code> 생성 (4.70 MiB)</td></tr>
       </table>
 
       <h2>4. 스크린샷</h2>
