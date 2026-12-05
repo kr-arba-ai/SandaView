@@ -1,6 +1,6 @@
 [package]
 name = "sanda-view"
-version = "0.1.1"
+version = "0.1.0"
 description = "Sanda View - fast cross-platform image viewer"
 authors = ["Sanda View"]
 edition = "2024"
