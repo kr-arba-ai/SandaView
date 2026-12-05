@@ -45,7 +45,7 @@ button.primary:hover {
   border-color: var(--accent-hover);
 }
 
-button.primary.large {
+button.large {
   padding: 10px 22px;
   font-size: 16px;
 }
@@ -136,6 +136,11 @@ button.primary.large {
   color: #7d7d7d;
   font-size: 14px;
   line-height: 1.6;
+}
+
+.empty-actions {
+  display: flex;
+  gap: 10px;
 }
 
 .grid {
@@ -258,26 +263,6 @@ button.primary.large {
 
 .viewer-img {
   user-select: none;
-}
-
-.nav-arrow {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 44px;
-  height: 64px;
-  font-size: 28px;
-  background-color: rgba(30, 30, 30, 0.75);
-  border: none;
-  z-index: 2;
-}
-
-.nav-arrow.left {
-  left: 10px;
-}
-
-.nav-arrow.right {
-  right: 10px;
 }
 
 .viewer-info {

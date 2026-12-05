@@ -20,6 +20,7 @@ export default function App() {
     errorMessage,
     setSelectedIndex,
     openFolderDialog,
+    openImageFileDialog,
     openDroppedPath,
     closeViewer,
     removeImage,
@@ -44,7 +45,7 @@ export default function App() {
     ? "폴더를 읽는 중…"
     : folderPath
       ? `${folderPath} · 이미지 ${images.length}개`
-      : "폴더를 열거나 이미지를 끌어다 놓으세요";
+      : "파일/폴더를 열거나 이미지를 끌어다 놓으세요";
 
   return (
     <div className="app">
@@ -53,6 +54,9 @@ export default function App() {
           <span className="brand-mark">S</span>
           <span className="brand-name">Sanda View</span>
         </div>
+        <button type="button" onClick={openImageFileDialog}>
+          파일 열기
+        </button>
         <button type="button" className="primary" onClick={openFolderDialog}>
           폴더 열기
         </button>
@@ -75,9 +79,14 @@ export default function App() {
               <br />
               폴더를 열거나, 이미지/폴더를 창으로 끌어다 놓으세요.
             </p>
-            <button type="button" className="primary large" onClick={openFolderDialog}>
-              폴더 열기
-            </button>
+            <div className="empty-actions">
+              <button type="button" className="large" onClick={openImageFileDialog}>
+                파일 열기
+              </button>
+              <button type="button" className="primary large" onClick={openFolderDialog}>
+                폴더 열기
+              </button>
+            </div>
           </div>
         )}
       </main>

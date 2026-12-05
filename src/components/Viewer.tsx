@@ -17,6 +17,7 @@ import {
   type Size,
 } from "../lib/viewerMath";
 import { useStageSize } from "../hooks/useStageSize";
+import { loadLastFitMode, saveLastFitMode } from "../lib/viewerSettings";
 import { useViewerKeyboard } from "../hooks/useViewerKeyboard";
 import { useViewerWheel } from "../hooks/useViewerWheel";
 import ViewerToolbar from "./ViewerToolbar";
@@ -52,7 +53,7 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
   const stageSize = useStageSize(stageRef);
 
   const [naturalSize, setNaturalSize] = useState<Size | null>(null);
-  const [fitMode, setFitMode] = useState<FitMode | null>("all");
+  const [fitMode, setFitMode] = useState<FitMode | null>(() => loadLastFitMode());
   const [zoom, setZoom] = useState(1);
   const [rotationDegrees, setRotationDegrees] = useState(0);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -69,7 +70,7 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
         ? { width: currentImage.width, height: currentImage.height }
         : null,
     );
-    setFitMode("all");
+    setFitMode(loadLastFitMode());
     setZoom(1);
     setRotationDegrees(0);
     setOffset({ x: 0, y: 0 });
@@ -93,6 +94,7 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
 
   const applyFitMode = useCallback((nextFitMode: FitMode) => {
     setFitMode(nextFitMode);
+    saveLastFitMode(nextFitMode);
     setOffset({ x: 0, y: 0 });
   }, []);
 
@@ -111,14 +113,14 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
     setRotationDegrees((current) => (current + 90) % 360);
   }, []);
 
-  // 더블클릭: 맞춤 상태면 실제 픽셀(100%)로, 아니면 전체 맞춤으로 되돌립니다.
+  // 더블클릭: 맞춤 상태면 실제 픽셀(100%)로, 아니면 마지막 맞춤 모드로 되돌립니다.
   const toggleActualSize = useCallback(() => {
     if (fitMode) {
       setZoom(1);
       setFitMode(null);
       setOffset({ x: 0, y: 0 });
     } else {
-      applyFitMode("all");
+      applyFitMode(loadLastFitMode());
     }
   }, [applyFitMode, fitMode]);
 
@@ -238,14 +240,6 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
       />
 
       <div className="viewer-stage" ref={stageRef}>
-        <button
-          type="button"
-          className="nav-arrow left"
-          onClick={showPreviousImage}
-          aria-label="이전 이미지"
-        >
-          ‹
-        </button>
         <img
           className="viewer-img"
           src={convertFileSrc(image.path)}
@@ -264,14 +258,6 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
           onPointerUp={finishImageDrag}
           onPointerCancel={finishImageDrag}
         />
-        <button
-          type="button"
-          className="nav-arrow right"
-          onClick={showNextImage}
-          aria-label="다음 이미지"
-        >
-          ›
-        </button>
       </div>
 
       <ViewerInfo image={image} />

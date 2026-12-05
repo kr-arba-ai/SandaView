@@ -1,8 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { ImageInfo } from "../types";
-import { isImageFile, parentDirOfFile } from "../lib/imageFiles";
+import { IMAGE_EXTENSIONS, isImageFile, parentDirOfFile } from "../lib/imageFiles";
 
 /**
  * 폴더 탐색과 이미지 목록/선택 상태를 담당하는 훅입니다.
@@ -64,6 +65,21 @@ export function useImageFolder() {
     [scanFolder],
   );
 
+  /**
+   * 파일 선택 다이얼로그를 열고, 고른 이미지 파일을 뷰어에서 엽니다.
+   * 처리 방식은 드래그앤드롭과 같아 openDroppedPath를 재사용합니다.
+   */
+  const openImageFileDialog = useCallback(async () => {
+    const selected = await open({
+      directory: false,
+      multiple: false,
+      filters: [{ name: "이미지", extensions: [...IMAGE_EXTENSIONS] }],
+    });
+    if (typeof selected === "string") {
+      await openDroppedPath(selected);
+    }
+  }, [openDroppedPath]);
+
   /** 뷰어를 닫고 그리드 목록으로 돌아갑니다. */
   const closeViewer = useCallback(() => {
     setSelectedIndex(null);
@@ -92,6 +108,74 @@ export function useImageFolder() {
     [images],
   );
 
+  // 폴더 감시: 파일이 생기거나 사라지면 Rust 워처가 이벤트를 보내고,
+  // 그때만 목록을 다시 스캔합니다(계속 스캔하는 폴링 방식이 아닙니다).
+  // 짧은 시간에 이벤트가 몰리면 타이머를 리셋해 마지막에 한 번만 스캔합니다.
+  const refreshTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current !== null) window.clearTimeout(refreshTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!folderPath) {
+      void invoke("set_watched_folder", { root: null }).catch(() => undefined);
+      return undefined;
+    }
+
+    void invoke("set_watched_folder", { root: folderPath }).catch(() => undefined);
+
+    let isDisposed = false;
+    let removeListener: (() => void) | undefined;
+
+    void listen<string>("folder-changed", (event) => {
+      if (isDisposed || event.payload !== folderPath) return;
+
+      if (refreshTimerRef.current !== null) window.clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = window.setTimeout(() => {
+        refreshTimerRef.current = null;
+        const selectedPathBeforeRefresh = selectedImage?.path;
+        const selectedIndexBeforeRefresh = selectedIndex;
+
+        void scanFolder(folderPath).then((scannedImages) => {
+          if (selectedPathBeforeRefresh === undefined || selectedIndexBeforeRefresh === null) {
+            return;
+          }
+          // 보고 있던 이미지가 새로 생긴 파일 때문에 밀려도 같은 이미지를 유지합니다.
+          const refreshedIndex = scannedImages.findIndex(
+            (image) => image.path === selectedPathBeforeRefresh,
+          );
+          if (refreshedIndex >= 0) {
+            setSelectedIndex(refreshedIndex);
+          } else if (scannedImages.length > 0) {
+            // 보고 있던 파일이 외부에서 삭제된 경우 인접한 이미지로 넘어갑니다.
+            setSelectedIndex(Math.min(selectedIndexBeforeRefresh, scannedImages.length - 1));
+          } else {
+            setSelectedIndex(null);
+          }
+        });
+      }, 350);
+    })
+      .then((unlisten) => {
+        if (isDisposed) unlisten();
+        else removeListener = unlisten;
+      })
+      .catch(() => {
+        // Tauri 웹뷰 밖에서는 폴더 감시 이벤트를 받을 수 없습니다.
+      });
+
+    return () => {
+      isDisposed = true;
+      removeListener?.();
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+        refreshTimerRef.current = null;
+      }
+    };
+  }, [folderPath, scanFolder, selectedImage, selectedIndex]);
+
   return {
     folderPath,
     images,
@@ -101,6 +185,7 @@ export function useImageFolder() {
     errorMessage,
     setSelectedIndex,
     openFolderDialog,
+    openImageFileDialog,
     openDroppedPath,
     closeViewer,
     removeImage,
