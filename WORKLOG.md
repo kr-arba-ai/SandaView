@@ -336,13 +336,10 @@
 
 ### 검증
 
-- `npm run build` 통과 (39개 모듈).
+- `npm run build` 통과 (52개 모듈).
 - `cargo check` 통과.
 
-### 다음 작업
+### 구현할지 고민 중인 사항
 
-- [ ] EXIF 패널 (카메라/날짜/GPS, 방향 자동 회전 포함)
-- [ ] 대량 폴더용 가상화 그리드 (TanStack Virtual)
-- [ ] AVIF/HEIF/RAW 프리뷰 (Rust 변환)
-- [ ] 정렬/검색/필터, 즐겨찾기·태그 (SQLite)
-- [ ] Asset Protocol 스코프를 사용자 폴더+캐시로 제한하는 보안 강화
+- 정렬/검색/필터, 즐겨찾기·태그 (SQLite): 지금은 필요하지 않아 보류
+- Asset Protocol 범위 제한 등 보안 강화: 배포 전에 재검토 (지금은 보류)
