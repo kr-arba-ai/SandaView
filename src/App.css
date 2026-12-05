@@ -197,6 +197,7 @@ button.large {
 /* Viewer */
 
 .viewer {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -211,6 +212,27 @@ button.large {
   padding: 8px 16px;
   background-color: #1d1d1d;
   border-bottom: 1px solid #2e2e2e;
+}
+
+/* 상단바 숨김 모드: 평소에는 위로 사라지고, 포인터가 상단에 오면 나타납니다. */
+.viewer.auto-hide-topbar .viewer-toolbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.16s ease,
+    opacity 0.16s ease;
+}
+
+.viewer.auto-hide-topbar.topbar-visible .viewer-toolbar {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .viewer-title {
@@ -250,6 +272,23 @@ button.large {
 .fit-group {
   display: flex;
   gap: 4px;
+}
+
+.topbar-hide-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: #bdbdbd;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.topbar-hide-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 .viewer-stage {

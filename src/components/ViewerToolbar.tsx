@@ -13,6 +13,8 @@ interface ViewerToolbarProps {
   onApplyFitMode: (fitMode: FitMode) => void;
   onRotateClockwise: () => void;
   onClose: () => void;
+  hideTopBar: boolean;
+  onHideTopBarChange: (shouldHide: boolean) => void;
 }
 
 export default function ViewerToolbar({
@@ -26,6 +28,8 @@ export default function ViewerToolbar({
   onApplyFitMode,
   onRotateClockwise,
   onClose,
+  hideTopBar,
+  onHideTopBarChange,
 }: ViewerToolbarProps) {
   return (
     <header className="viewer-toolbar">
@@ -70,6 +74,14 @@ export default function ViewerToolbar({
         <button type="button" onClick={onClose}>
           목록으로
         </button>
+        <label className="topbar-hide-toggle" title="상단바 숨김 설정">
+          <input
+            type="checkbox"
+            checked={hideTopBar}
+            onChange={(event) => onHideTopBarChange(event.currentTarget.checked)}
+          />
+          상단바 숨김
+        </label>
       </div>
     </header>
   );

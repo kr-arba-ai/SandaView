@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type MouseEvent as ReactMouseEvent,
   type SyntheticEvent,
 } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
@@ -19,7 +20,7 @@ import {
 import { useStageSize } from "../hooks/useStageSize";
 import { useViewerKeyboard } from "../hooks/useViewerKeyboard";
 import { useViewerWheel } from "../hooks/useViewerWheel";
-import { loadLastFitMode, saveLastFitMode } from "../lib/viewerSettings";
+import { loadHideTopBar, loadLastFitMode, saveHideTopBar, saveLastFitMode } from "../lib/viewerSettings";
 import ViewerToolbar from "./ViewerToolbar";
 import ViewerInfo from "./ViewerInfo";
 import CenterToast from "./CenterToast";
@@ -33,6 +34,9 @@ function rotateVector(x: number, y: number, degrees: number): { x: number; y: nu
   return { x: x * cos - y * sin, y: x * sin + y * cos };
 }
 
+/** 상단바 숨김 모드에서 포인터가 이 거리 안에 들어오면 상단바를 보여줍니다. */
+const TOP_BAR_REVEAL_ZONE_PX = 64;
+
 /**
  * 이미지 뷰어 화면입니다.
  *
@@ -42,8 +46,8 @@ function rotateVector(x: number, y: number, degrees: number): { x: number; y: nu
  *
  * 팬 규칙:
  * - 왼쪽 버튼 드래그: 세로 방향만 팬합니다.
- * - 휠 버튼(가운데 버튼) 드래그: 가로/세로 모두 팬합니다.
- * - 휠 버튼 클릭(거의 움직이지 않고 놓기): 다음 이미지로 넘어갑니다.
+ * - 휠 버튼(가운데 버튼)을 누르면 기본 이동(이미지 이동) 모드가 되며,
+ *   누른 채 끌면 가로/세로 모두 팬합니다. 클릭만으로는 넘어가지 않습니다.
  */
 interface ViewerProps {
   images: ImageInfo[];
@@ -64,7 +68,6 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
     offsetX: number;
     offsetY: number;
   } | null>(null);
-  const middleButtonPressStart = useRef<{ pointerX: number; pointerY: number } | null>(null);
 
   const stageSize = useStageSize(stageRef);
 
@@ -75,6 +78,8 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [toast, setToast] = useState<{ text: string; nonce: number } | null>(null);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [hideTopBar, setHideTopBar] = useState<boolean>(() => loadHideTopBar());
+  const [isTopBarHovered, setIsTopBarHovered] = useState(false);
 
   // 다른 이미지로 넘어가면 줌/회전/팬 상태를 기본값으로 되돌립니다.
   // 맞춤 모드는 마지막으로 선택한 모드를 불러와 적용합니다.
@@ -161,7 +166,7 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
     [effectiveZoom, naturalSize, offset, rotationDegrees],
   );
 
-  const { verticalEdgePull, clearVerticalEdgeHold } = useViewerWheel({
+  const { clearVerticalEdgeHold } = useViewerWheel({
     stageRef,
     stageSize,
     offset,
@@ -246,6 +251,12 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
     }
   }, [image, onDeleted, showToastMessage]);
 
+  const toggleHideTopBar = useCallback((shouldHide: boolean) => {
+    setHideTopBar(shouldHide);
+    saveHideTopBar(shouldHide);
+    if (!shouldHide) setIsTopBarHovered(false);
+  }, []);
+
   useViewerKeyboard({
     isDeleteConfirmOpen,
     onClose,
@@ -276,8 +287,7 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
 
   function handleImagePointerDown(event: ReactPointerEvent<HTMLImageElement>) {
     if (event.button === 1) {
-      // 휠 버튼(가운데 버튼): 가로/세로 모두 팬합니다.
-      // 거의 움직이지 않고 놓으면 다음 이미지로 넘어가는 클릭으로 봅니다.
+      // 휠 버튼(가운데 버튼)을 누르면 기본 이동 모드가 되어 가로/세로 모두 팬합니다.
       event.preventDefault();
       clearVerticalEdgeHold();
       panDragStart.current = {
@@ -287,7 +297,6 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
         offsetX: offset.x,
         offsetY: offset.y,
       };
-      middleButtonPressStart.current = { pointerX: event.clientX, pointerY: event.clientY };
       try {
         event.currentTarget.setPointerCapture(event.pointerId);
       } catch {
@@ -325,28 +334,24 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
     }));
   }
 
-  function handleImagePointerUp(event: ReactPointerEvent<HTMLImageElement>) {
-    const pressStart = middleButtonPressStart.current;
-    panDragStart.current = null;
-    middleButtonPressStart.current = null;
-
-    if (event.button !== 1 || !pressStart) return;
-
-    const movedDistance = Math.hypot(
-      event.clientX - pressStart.pointerX,
-      event.clientY - pressStart.pointerY,
-    );
-    // 끌지 않고 클릭한 경우만 다음 이미지로 넘어갑니다.
-    if (movedDistance < 6) showNextImage();
-  }
-
   function finishImageDrag() {
     panDragStart.current = null;
-    middleButtonPressStart.current = null;
+  }
+
+  function handleViewerMouseMove(event: ReactMouseEvent<HTMLDivElement>) {
+    if (!hideTopBar) return;
+    const pointerY = event.clientY - event.currentTarget.getBoundingClientRect().top;
+    setIsTopBarHovered(pointerY <= TOP_BAR_REVEAL_ZONE_PX);
   }
 
   return (
-    <div className="viewer">
+    <div
+      className={`viewer${hideTopBar ? " auto-hide-topbar" : ""}${
+        isTopBarHovered ? " topbar-visible" : ""
+      }`}
+      onMouseMove={handleViewerMouseMove}
+      onMouseLeave={() => setIsTopBarHovered(false)}
+    >
       <ViewerToolbar
         fileName={image.name}
         currentIndex={index}
@@ -358,6 +363,8 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
         onApplyFitMode={applyFitMode}
         onRotateClockwise={rotateClockwise}
         onClose={onClose}
+        hideTopBar={hideTopBar}
+        onHideTopBarChange={toggleHideTopBar}
       />
 
       <div className="viewer-stage" ref={stageRef}>
@@ -369,14 +376,14 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
           style={{
             width: naturalSize?.width,
             height: naturalSize?.height,
-            transform: `translate(${offset.x}px, ${offset.y + verticalEdgePull}px) scale(${effectiveZoom}) rotate(${rotationDegrees}deg)`,
+            transform: `translate(${offset.x}px, ${offset.y}px) scale(${effectiveZoom}) rotate(${rotationDegrees}deg)`,
             cursor: fitMode === "all" ? "default" : "grab",
           }}
           onLoad={handleImageLoad}
           onDoubleClick={toggleActualSize}
           onPointerDown={handleImagePointerDown}
           onPointerMove={handleImagePointerMove}
-          onPointerUp={handleImagePointerUp}
+          onPointerUp={finishImageDrag}
           onPointerCancel={finishImageDrag}
         />
       </div>

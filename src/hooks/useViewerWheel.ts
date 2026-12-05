@@ -1,19 +1,16 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { Size } from "../lib/viewerMath";
 
 /**
  * 마우스 휠로 이미지를 탐색하는 훅입니다.
  *
  * 동작 규칙
- * 1. 세로 휠: 이미지 안에서 위/아래로 팬합니다. 좌우 팬은 하지 않습니다.
- * 2. 스크롤 끝에 닿으면 이미지가 잠깐 딸려오며 걸린 느낌을 주고,
+ * 1. 세로 휠: 이미지 안에서 위/아래로 팬합니다. 좌우는 팬하지 않습니다.
+ * 2. 스크롤 끝에 닿으면 이미지는 그대로 멈춥니다(튕김 없음).
  *    그 상태에서 잠시 뒤에 다시 휠해야 다음/이전 이미지로 넘어갑니다.
- *    반대 방향으로 휠하면 걸림이 바로 풀립니다.
+ *    반대 방향으로 휠하거나 팬을 시작하면 걸림이 바로 풀립니다.
  * 3. 가로 휠(또는 Shift+휠): 팬하지 않고 곧바로 이전/다음 이미지로 넘어갑니다.
  * 4. Ctrl(또는 Cmd)+휠: 확대/축소합니다. (맞춤 해제는 호출 측에서 처리)
- *
- * 반환값의 verticalEdgePull은 끝에 걸린 정도를 나타내는 추가 오프셋으로,
- * 렌더링 시 이미지의 Y 위치에 더하면 됩니다.
  */
 interface UseViewerWheelOptions {
   stageRef: RefObject<HTMLDivElement | null>;
@@ -28,14 +25,10 @@ interface UseViewerWheelOptions {
 
 type EdgeDirection = "next" | "prev";
 
-/** 끝에 걸린 뒤 다시 휠했을 때 넘어가기까지 기다리는 시간(ms) */
+/** 끝에 멈춘 뒤 다시 휠했을 때 넘어가기까지 기다리는 시간(ms) */
 const EDGE_HOLD_MS = 260;
 /** 걸림을 풀어버리는 시간(ms). 이 안에 다시 휠하면 넘어갑니다. */
 const EDGE_RELEASE_MS = 1200;
-/** 걸렸을 때 이미지가 딸려오는 기본 거리(px) */
-const EDGE_PULL_STEP_PX = 12;
-/** 걸림으로 딸려올 수 있는 최대 거리(px) */
-const EDGE_PULL_MAX_PX = 20;
 /** 가로 휠 한 번으로 넘긴 뒤 연속 이벤트를 무시하는 시간(ms) */
 const HORIZONTAL_NAV_LOCK_MS = 300;
 /** 가로 휠을 몇 px 이상 굴렸을 때 한 장 넘어갈지 정하는 기준값 */
@@ -51,28 +44,21 @@ export function useViewerWheel({
   onPreviousImage,
   onNextImage,
 }: UseViewerWheelOptions) {
-  const [verticalEdgePull, setVerticalEdgePull] = useState(0);
-
   const edgeHoldRef = useRef<{ direction: EdgeDirection; expiresAt: number } | null>(null);
-  const edgePullTimerRef = useRef<number | null>(null);
   const edgeReleaseTimerRef = useRef<number | null>(null);
   const horizontalAccumulatorRef = useRef(0);
   const horizontalNavLockedUntilRef = useRef(0);
 
-  /** 걸림 상태와 딸려온 오프셋을 모두 해제합니다. */
+  /** 끝에서 멈춘 상태를 해제합니다. */
   const clearVerticalEdgeHold = useCallback(() => {
     edgeHoldRef.current = null;
-    setVerticalEdgePull(0);
-    if (edgePullTimerRef.current !== null) window.clearTimeout(edgePullTimerRef.current);
     if (edgeReleaseTimerRef.current !== null) window.clearTimeout(edgeReleaseTimerRef.current);
-    edgePullTimerRef.current = null;
     edgeReleaseTimerRef.current = null;
   }, []);
 
   // 언마운트 시 타이머를 정리합니다.
   useEffect(() => {
     return () => {
-      if (edgePullTimerRef.current !== null) window.clearTimeout(edgePullTimerRef.current);
       if (edgeReleaseTimerRef.current !== null) window.clearTimeout(edgeReleaseTimerRef.current);
     };
   }, []);
@@ -88,48 +74,38 @@ export function useViewerWheel({
       return delta;
     }
 
-    /** 스크롤 끝에 닿았을 때 "걸렸다"는 느낌을 주는 처리를 시작합니다. */
+    /** 스크롤 끝에 닿았을 때 멈추는 처리를 시작합니다. 이미지는 움직이지 않습니다. */
     function startEdgeHold(direction: EdgeDirection) {
       edgeHoldRef.current = { direction, expiresAt: performance.now() + EDGE_HOLD_MS };
-      setVerticalEdgePull(direction === "next" ? -EDGE_PULL_STEP_PX : EDGE_PULL_STEP_PX);
 
-      if (edgePullTimerRef.current !== null) window.clearTimeout(edgePullTimerRef.current);
       if (edgeReleaseTimerRef.current !== null) window.clearTimeout(edgeReleaseTimerRef.current);
-
-      // 잠시 뒤 딸려왔던 이미지를 제자리로 되돌리고, 그 뒤로는 넘어갈 준비가 됩니다.
-      edgePullTimerRef.current = window.setTimeout(() => setVerticalEdgePull(0), EDGE_HOLD_MS);
-      // 너무 오래 지나면 걸림 자체를 풀어 다음 휠에서 다시 걸리게 합니다.
+      // 너무 오래 지나면 걸림 자체를 풀어 다음 휠에서 다시 멈추게 합니다.
       edgeReleaseTimerRef.current = window.setTimeout(() => {
         edgeHoldRef.current = null;
       }, EDGE_RELEASE_MS);
     }
 
-    /** 끝에 걸린 상태에서 휠이 들어왔을 때 넘어갈 차례인지 판단합니다. */
+    /** 끝에 멈춘 상태에서 휠이 들어왔을 때 넘어갈 차례인지 판단합니다. */
     function handleWheelBeyondEdge(direction: EdgeDirection) {
       const hold = edgeHoldRef.current;
       const now = performance.now();
 
-      if (!hold || hold.direction !== direction || now < hold.expiresAt) {
-        if (!hold || hold.direction !== direction) {
-          startEdgeHold(direction);
-        } else {
-          // 아직 기다리는 중: 딸려오는 정도를 조금씩 키웁니다.
-          setVerticalEdgePull((previousPull) =>
-            direction === "next"
-              ? Math.max(-EDGE_PULL_MAX_PX, previousPull - 4)
-              : Math.min(EDGE_PULL_MAX_PX, previousPull + 4),
-          );
-        }
+      if (!hold || hold.direction !== direction) {
+        startEdgeHold(direction);
+        return;
+      }
+      if (now < hold.expiresAt) {
+        // 잠시 멈춰 있는 동안의 휠은 무시합니다.
         return;
       }
 
-      // 충분히 걸린 뒤의 휠이므로 이제 다음/이전 이미지로 넘어갑니다.
+      // 충분히 멈췄다가 다시 휠했으므로 이제 다음/이전 이미지로 넘어갑니다.
       clearVerticalEdgeHold();
       if (direction === "next") onNextImage();
       else onPreviousImage();
     }
 
-    /** 세로 휠: 위/아래 팬만 하고, 끝에 닿으면 걸림 처리를 합니다. */
+    /** 세로 휠: 위/아래 팬만 하고, 끝에 닿으면 멈춥니다. */
     function panVerticallyOrHold(amount: number) {
       if (amount === 0) return;
       horizontalAccumulatorRef.current = 0;
@@ -205,5 +181,5 @@ export function useViewerWheel({
     clearVerticalEdgeHold,
   ]);
 
-  return { verticalEdgePull, clearVerticalEdgeHold };
+  return { clearVerticalEdgeHold };
 }

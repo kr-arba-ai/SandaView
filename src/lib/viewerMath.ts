@@ -19,9 +19,6 @@ export const FIT_LABEL: Record<FitMode, string> = {
   height: "세로 맞춤",
 };
 
-/** 이미지가 스테이지 가장자리에 딱 붙지 않도록 남겨두는 여유 비율 */
-const FIT_MARGIN = 0.92;
-
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 32;
 
@@ -62,8 +59,9 @@ export function computeFitScale(
   const rotatedSize = getRotatedSize(naturalSize, rotationDegrees);
   if (!stageSize || !rotatedSize) return null;
 
-  const scaleForWidth = (stageSize.width * FIT_MARGIN) / rotatedSize.width;
-  const scaleForHeight = (stageSize.height * FIT_MARGIN) / rotatedSize.height;
+  // 맞춤은 창(스테이지) 크기에 정확히 맞춥니다. 여유를 두지 않습니다.
+  const scaleForWidth = stageSize.width / rotatedSize.width;
+  const scaleForHeight = stageSize.height / rotatedSize.height;
 
   switch (fitMode) {
     case "width":
@@ -92,8 +90,8 @@ export function computeMaxPan(
 
   const displayedWidth = rotatedSize.width * zoom;
   const displayedHeight = rotatedSize.height * zoom;
-  const viewportWidth = stageSize.width * FIT_MARGIN;
-  const viewportHeight = stageSize.height * FIT_MARGIN;
+  const viewportWidth = stageSize.width;
+  const viewportHeight = stageSize.height;
 
   return {
     x: Math.max(0, (displayedWidth - viewportWidth) / 2),
