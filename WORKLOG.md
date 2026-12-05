@@ -348,6 +348,13 @@
 
 - 구현 완료된 Asset Protocol 제한을 README의 고민 중인 사항에서 제거함.
 
+### GitHub 릴리스 게시
+
+- `master`를 `https://github.com/kr-arba-ai/SandaView.git`에 푸시함.
+- 릴리스 `v0.1.0`을 만들고 MSI 에셋을 올림.
+  다운로드: https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.0/Sanda.View_0.1.0_x64_en-US.msi
+  (업로드 시 파일명의 공백은 GitHub에서 점으로 바뀜)
+
 ### 검증
 
 - `npm run build` 통과 (52개 모듈).
