@@ -4,13 +4,14 @@ import type { FitMode } from "./viewerMath";
  * 뷰어 설정을 브라우저 저장소(localStorage)에 보관하는 모듈입니다.
  *
  * 현재는 "마지막으로 선택한 맞춤 모드", "상단바 숨김 설정",
- * "하단 정보바 표시 상태"를 기억합니다.
+ * "하단 정보바 표시 상태", "미니맵 표시 상태"를 기억합니다.
  * 수동 줌(+/− 버튼으로 바꾼 배율)은 일시적인 값이라 저장하지 않습니다.
  */
 
 const LAST_FIT_MODE_KEY = "sanda-view:last-fit-mode";
 const HIDE_TOP_BAR_KEY = "sanda-view:hide-top-bar";
 const SHOW_INFO_BAR_KEY = "sanda-view:show-info-bar";
+const SHOW_NAVIGATOR_KEY = "sanda-view:show-navigator";
 
 const FIT_MODES: readonly FitMode[] = ["all", "width", "height"];
 
@@ -68,6 +69,24 @@ export function loadShowInfoBar(): boolean {
 export function saveShowInfoBar(shouldShow: boolean): void {
   try {
     localStorage.setItem(SHOW_INFO_BAR_KEY, String(shouldShow));
+  } catch {
+    // 저장 공간을 쓸 수 없어도 앱 동작에는 영향이 없습니다.
+  }
+}
+
+/** 미니맵을 보여줄지 알려줍니다. 기본값은 켜짐입니다. */
+export function loadShowNavigator(): boolean {
+  try {
+    return localStorage.getItem(SHOW_NAVIGATOR_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+/** 미니맵 표시 상태를 저장합니다. */
+export function saveShowNavigator(shouldShow: boolean): void {
+  try {
+    localStorage.setItem(SHOW_NAVIGATOR_KEY, String(shouldShow));
   } catch {
     // 저장 공간을 쓸 수 없어도 앱 동작에는 영향이 없습니다.
   }

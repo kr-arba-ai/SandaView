@@ -17,6 +17,8 @@ interface ViewerToolbarProps {
   onClose: () => void;
   hideTopBar: boolean;
   onHideTopBarChange: (shouldHide: boolean) => void;
+  showNavigator: boolean;
+  onShowNavigatorChange: (shouldShow: boolean) => void;
   extensionStatusKind: ExtensionStatusKind;
   extensionStatusLabel: string;
   extensionStatusTitle: string;
@@ -36,6 +38,8 @@ export default function ViewerToolbar({
   onClose,
   hideTopBar,
   onHideTopBarChange,
+  showNavigator,
+  onShowNavigatorChange,
   extensionStatusKind,
   extensionStatusLabel,
   extensionStatusTitle,
@@ -90,6 +94,14 @@ export default function ViewerToolbar({
           title={extensionStatusTitle}
           onClick={onExtensionAssociationClick}
         />
+        <label className="topbar-hide-toggle" title="미니맵 표시 설정">
+          <input
+            type="checkbox"
+            checked={showNavigator}
+            onChange={(event) => onShowNavigatorChange(event.currentTarget.checked)}
+          />
+          미니맵
+        </label>
         <label className="topbar-hide-toggle" title="상단바 숨김 설정">
           <input
             type="checkbox"

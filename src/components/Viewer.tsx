@@ -26,12 +26,15 @@ import {
   loadHideTopBar,
   loadLastFitMode,
   loadShowInfoBar,
+  loadShowNavigator,
   saveHideTopBar,
   saveLastFitMode,
   saveShowInfoBar,
+  saveShowNavigator,
 } from "../lib/viewerSettings";
 import ViewerToolbar from "./ViewerToolbar";
 import ViewerInfo from "./ViewerInfo";
+import ImageNavigator from "./ImageNavigator";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 
 /** 벡터를 주어진 각도(도)로 회전합니다. 커서 줌 계산에 사용합니다. */
@@ -107,6 +110,7 @@ export default function Viewer({
   const [hideTopBar, setHideTopBar] = useState<boolean>(() => loadHideTopBar());
   const [isTopBarHovered, setIsTopBarHovered] = useState(false);
   const [showInfoBar, setShowInfoBar] = useState<boolean>(() => loadShowInfoBar());
+  const [showNavigator, setShowNavigator] = useState<boolean>(() => loadShowNavigator());
 
   // 다른 이미지로 넘어가면 줌/회전/팬 상태를 기본값으로 되돌립니다.
   // 맞춤 모드는 마지막으로 선택한 모드를 불러와 적용합니다.
@@ -317,6 +321,11 @@ export default function Viewer({
     saveShowInfoBar(nextShouldShow);
   }, [showInfoBar]);
 
+  const toggleShowNavigator = useCallback((shouldShow: boolean) => {
+    setShowNavigator(shouldShow);
+    saveShowNavigator(shouldShow);
+  }, []);
+
   useViewerKeyboard({
     isDeleteConfirmOpen,
     onClose,
@@ -427,6 +436,8 @@ export default function Viewer({
         onClose={onClose}
         hideTopBar={hideTopBar}
         onHideTopBarChange={toggleHideTopBar}
+        showNavigator={showNavigator}
+        onShowNavigatorChange={toggleShowNavigator}
         extensionStatusKind={extensionStatusKind}
         extensionStatusLabel={extensionStatusLabel}
         extensionStatusTitle={extensionStatusTitle}
@@ -452,6 +463,16 @@ export default function Viewer({
           onPointerUp={finishImageDrag}
           onPointerCancel={finishImageDrag}
         />
+        {showNavigator && (
+          <ImageNavigator
+            imagePath={image.path}
+            naturalSize={naturalSize}
+            stageSize={stageSize}
+            rotationDegrees={rotationDegrees}
+            effectiveZoom={effectiveZoom}
+            offset={offset}
+          />
+        )}
       </div>
 
       {showInfoBar && <ViewerInfo image={image} />}
