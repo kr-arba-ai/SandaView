@@ -208,6 +208,15 @@ button.large {
   flex-direction: column;
   height: 100vh;
   background-color: #0d0d0d;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.viewer *,
+.image-navigator,
+.image-navigator * {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .viewer-toolbar {
