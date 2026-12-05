@@ -57,10 +57,7 @@ function clampPanValue(value: number, maxPan: number): number {
  * 화면 조각은 하위 컴포넌트에 맡깁니다.
  *
  * 팬 규칙:
- * - 왼쪽 버튼 드래그: 가로/세로 모두 팬합니다. (이미지 경계까지만)
- * - 휠 버튼(가운데 버튼)을 한 번 클릭하면 기본 이동 모드가 켜지고,
- *   버튼을 계속 누르지 않아도 마우스를 움직이면 이미지가 따라 이동합니다.
- *   다시 클릭하거나 Esc를 누르면 이동 모드가 꺼집니다.
+ * - 왼쪽 버튼을 누른 채 끌면 가로/세로 모두 팬합니다. 휠 버튼으로는 이동하지 않습니다.
  * - 모든 팬 이동은 이미지 경계까지만 이동합니다. (이미지 밖으로 끌 수 없음)
  */
 interface ViewerProps {
@@ -109,16 +106,6 @@ export default function Viewer({
   const [hideTopBar, setHideTopBar] = useState<boolean>(() => loadHideTopBar());
   const [isTopBarHovered, setIsTopBarHovered] = useState(false);
   const [showInfoBar, setShowInfoBar] = useState<boolean>(() => loadShowInfoBar());
-
-  // 휠 버튼 클릭으로 켜지는 이동 모드의 시작점과 시작 오프셋입니다.
-  const [middleMove, setMiddleMove] = useState<{
-    pointerX: number;
-    pointerY: number;
-    stageX: number;
-    stageY: number;
-    offsetX: number;
-    offsetY: number;
-  } | null>(null);
 
   // 다른 이미지로 넘어가면 줌/회전/팬 상태를 기본값으로 되돌립니다.
   // 맞춤 모드는 마지막으로 선택한 모드를 불러와 적용합니다.
@@ -190,7 +177,6 @@ export default function Viewer({
    */
   const zoomAtPointer = useCallback(
     (factor: number, clientX: number, clientY: number) => {
-      setMiddleMove(null);
       const stageElement = stageRef.current;
       if (!stageElement || !naturalSize) {
         setZoom(clampZoom(effectiveZoom * factor));
@@ -236,47 +222,12 @@ export default function Viewer({
     [effectiveZoom, naturalSize, offset, rotationDegrees],
   );
 
-  // 휠로 팬하면 이동 모드를 끕니다. (이동 모드 기준점으로 스냅백하지 않도록)
-  const moveImageFromWheel = useCallback((nextOffset: { x: number; y: number }) => {
-    setMiddleMove(null);
-    setOffset(nextOffset);
-  }, []);
-
-  // 휠 버튼 클릭으로 켜진 이동 모드: 버튼을 누르지 않아도 마우스 이동을 따라갑니다.
-  // 이동 범위는 이미지 경계 안쪽으로 제한합니다. 다시 클릭하면 꺼집니다.
-  useEffect(() => {
-    const activeMiddleMove = middleMove;
-    if (!activeMiddleMove) return undefined;
-    const { pointerX, pointerY, offsetX, offsetY } = activeMiddleMove;
-
-    function handlePointerMove(event: PointerEvent) {
-      setOffset({
-        x: clampPanValue(offsetX + (event.clientX - pointerX), maxPan.x),
-        y: clampPanValue(offsetY + (event.clientY - pointerY), maxPan.y),
-      });
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      // 가운데 버튼 클릭은 스테이지 핸들러가 토글을 담당합니다.
-      // 활성화한 바로 그 클릭에 꺼지지 않도록 여기서 무시합니다.
-      if (event.button === 1) return;
-      setMiddleMove(null);
-    }
-
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerdown", handlePointerDown);
-    return () => {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerdown", handlePointerDown);
-    };
-  }, [middleMove, maxPan.x, maxPan.y]);
-
   const { clearVerticalEdgeHold } = useViewerWheel({
     stageRef,
     stageSize,
     offset,
     maxPanY: maxPan.y,
-    onMoveImage: moveImageFromWheel,
+    onMoveImage: setOffset,
     onZoomAtPointer: zoomAtPointer,
     onPreviousImage: showPreviousImage,
     onNextImage: showNextImage,
@@ -285,7 +236,6 @@ export default function Viewer({
   const applyFitMode = useCallback(
     (nextFitMode: FitMode) => {
       clearVerticalEdgeHold();
-      setMiddleMove(null);
       setFitMode(nextFitMode);
       saveLastFitMode(nextFitMode);
       setOffset({ x: 0, y: 0 });
@@ -296,7 +246,6 @@ export default function Viewer({
   const zoomByFactor = useCallback(
     (factor: number) => {
       clearVerticalEdgeHold();
-      setMiddleMove(null);
       setZoom(clampZoom(effectiveZoom * factor));
       setFitMode(null);
     },
@@ -307,7 +256,6 @@ export default function Viewer({
   const zoomOut = useCallback(() => zoomByFactor(1 / 1.25), [zoomByFactor]);
 
   const rotateClockwise = useCallback(() => {
-    setMiddleMove(null);
     setRotationDegrees((current) => (current + 90) % 360);
   }, []);
 
@@ -315,7 +263,6 @@ export default function Viewer({
   const toggleActualSize = useCallback(() => {
     if (fitMode) {
       clearVerticalEdgeHold();
-      setMiddleMove(null);
       setZoom(1);
       setFitMode(null);
       setOffset({ x: 0, y: 0 });
@@ -361,8 +308,6 @@ export default function Viewer({
     saveShowInfoBar(nextShouldShow);
   }, [showInfoBar]);
 
-  const cancelMiddleMove = useCallback(() => setMiddleMove(null), []);
-
   useViewerKeyboard({
     isDeleteConfirmOpen,
     onClose,
@@ -379,8 +324,6 @@ export default function Viewer({
     onCancelDelete: cancelDelete,
     onConfirmDelete: confirmDelete,
     onToggleInfoBar: toggleInfoBar,
-    isMiddleMoveActive: middleMove !== null,
-    onCancelMiddleMove: cancelMiddleMove,
   });
 
   if (!image) return null;
@@ -396,34 +339,13 @@ export default function Viewer({
     );
   }
 
-  // 스테이지(이미지 포함)에서의 가운데 버튼 클릭으로 이동 모드를 켜고 끕니다.
-  function handleStagePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.button !== 1) return;
-    event.preventDefault();
-    clearVerticalEdgeHold();
-    if (middleMove) {
-      setMiddleMove(null);
-      return;
-    }
-    const stageRect = stageRef.current?.getBoundingClientRect();
-    setMiddleMove({
-      pointerX: event.clientX,
-      pointerY: event.clientY,
-      stageX: event.clientX - (stageRect?.left ?? 0),
-      stageY: event.clientY - (stageRect?.top ?? 0),
-      offsetX: offset.x,
-      offsetY: offset.y,
-    });
-  }
-
   function handleImagePointerDown(event: ReactPointerEvent<HTMLImageElement>) {
-    if (event.button !== 0) return;
-
-    // 이동 모드가 켜져 있을 때의 클릭은 모드 끄기만 하고 드래그를 시작하지 않습니다.
-    if (middleMove) {
-      setMiddleMove(null);
+    if (event.button === 1) {
+      // 휠 버튼으로는 이동하지 않습니다. 브라우저 기본 자동 스크롤도 막습니다.
+      event.preventDefault();
       return;
     }
+    if (event.button !== 0) return;
 
     // 전체 맞춤 상태에서는 움직일 수 있는 여유가 없습니다.
     if (fitMode === "all") return;
@@ -457,6 +379,17 @@ export default function Viewer({
     panDragStart.current = null;
   }
 
+  function handleSideButtonPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    // 마우스 앞/뒤 버튼(옆 버튼)으로 이전/다음 이미지 이동
+    if (event.button === 3) {
+      event.preventDefault();
+      showPreviousImage();
+    } else if (event.button === 4) {
+      event.preventDefault();
+      showNextImage();
+    }
+  }
+
   function handleViewerMouseMove(event: ReactMouseEvent<HTMLDivElement>) {
     if (!hideTopBar) return;
     const pointerY = event.clientY - event.currentTarget.getBoundingClientRect().top;
@@ -467,9 +400,10 @@ export default function Viewer({
     <div
       className={`viewer${hideTopBar ? " auto-hide-topbar" : ""}${
         isTopBarHovered ? " topbar-visible" : ""
-      }${middleMove ? " middle-move-active" : ""}`}
+      }`}
       onMouseMove={handleViewerMouseMove}
       onMouseLeave={() => setIsTopBarHovered(false)}
+      onPointerDown={handleSideButtonPointerDown}
     >
       <ViewerToolbar
         fileName={image.name}
@@ -490,7 +424,7 @@ export default function Viewer({
         onExtensionAssociationClick={onExtensionAssociationClick}
       />
 
-      <div className="viewer-stage" ref={stageRef} onPointerDown={handleStagePointerDown}>
+      <div className="viewer-stage" ref={stageRef}>
         <img
           className="viewer-img"
           src={convertFileSrc(image.path)}
@@ -500,7 +434,7 @@ export default function Viewer({
             width: naturalSize?.width,
             height: naturalSize?.height,
             transform: `translate(${offset.x}px, ${offset.y}px) scale(${effectiveZoom}) rotate(${rotationDegrees}deg)`,
-            cursor: middleMove ? "move" : fitMode === "all" ? "default" : "grab",
+            cursor: fitMode === "all" ? "default" : "grab",
           }}
           onLoad={handleImageLoad}
           onDoubleClick={toggleActualSize}
@@ -509,15 +443,6 @@ export default function Viewer({
           onPointerUp={finishImageDrag}
           onPointerCancel={finishImageDrag}
         />
-        {middleMove && (
-          <div
-            className="middle-move-indicator"
-            style={{ left: middleMove.stageX, top: middleMove.stageY }}
-            aria-hidden="true"
-          >
-            ✥
-          </div>
-        )}
       </div>
 
       {showInfoBar && <ViewerInfo image={image} />}
