@@ -13,6 +13,7 @@
     "windows": [
       {
         "title": "Sanda View",
+        "backgroundColor": "#141414",
         "width": 1280,
         "height": 800,
         "minWidth": 900,
