@@ -33,7 +33,11 @@
     "targets": ["nsis", "msi"],
     "fileAssociations": [
       {
-        "ext": ["jpg", "jpeg", "png", "webp", "gif", "bmp", "ico", "tif", "tiff", "avif", "svg"],
+        "ext": [
+          "jpg", "jpeg", "png", "webp", "gif", "bmp", "ico", "tif", "tiff", "avif", "svg", "heic",
+          "heif", "cr2", "cr3", "nef", "nrw", "arw", "raf", "dng", "rw2", "orf", "pef", "srw",
+          "mrw", "x3f", "iiq", "raw"
+        ],
         "name": "Sanda View Image",
         "description": "Sanda View image file",
         "role": "Viewer",

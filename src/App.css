@@ -372,6 +372,18 @@ button.large {
   user-select: none;
 }
 
+.viewer-preview-placeholder {
+  color: #666666;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.viewer-preview-placeholder {
+  color: #666666;
+  font-size: 20px;
+  font-weight: 700;
+}
+
 /* 확대했을 때 현재 위치를 대략 보여주는 미니맵 */
 .image-navigator {
   position: absolute;

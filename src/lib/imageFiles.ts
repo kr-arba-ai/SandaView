@@ -15,7 +15,53 @@ export const IMAGE_EXTENSIONS = [
   "tiff",
   "avif",
   "svg",
+  "heic",
+  "heif",
+  "cr2",
+  "cr3",
+  "nef",
+  "nrw",
+  "arw",
+  "raf",
+  "dng",
+  "rw2",
+  "orf",
+  "pef",
+  "srw",
+  "mrw",
+  "x3f",
+  "iiq",
+  "raw",
 ] as const;
+
+/**
+ * 브라우저가 원본 형식으로 표시할 수 없어 Rust가 JPEG로 변환해야 하는 확장자입니다.
+ * (AVIF는 웹뷰가 직접 표시하므로 변환하지 않습니다.)
+ */
+export const PREVIEW_CONVERSION_EXTENSIONS = [
+  "heic",
+  "heif",
+  "cr2",
+  "cr3",
+  "nef",
+  "nrw",
+  "arw",
+  "raf",
+  "dng",
+  "rw2",
+  "orf",
+  "pef",
+  "srw",
+  "mrw",
+  "x3f",
+  "iiq",
+  "raw",
+] as const;
+
+/** Rust 프리뷰 변환이 필요한 파일인지 알려줍니다. */
+export function needsPreviewConversion(filePath: string): boolean {
+  return (PREVIEW_CONVERSION_EXTENSIONS as readonly string[]).includes(getFileExtension(filePath));
+}
 
 /** 파일 경로가 지원하는 이미지 확장자로 끝나는지 알려줍니다. */
 export function isImageFile(filePath: string): boolean {

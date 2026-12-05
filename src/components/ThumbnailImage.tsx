@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { ImageInfo } from "../types";
 import { requestThumbnail, type ThumbnailPriority } from "../lib/thumbnailQueue";
+import { needsPreviewConversion } from "../lib/imageFiles";
 
 /**
  * 썸네일 한 장을 보여주는 컴포넌트입니다.
@@ -74,8 +75,10 @@ export default function ThumbnailImage({ image }: { image: ImageInfo }) {
         if (!isCancelled) setThumbnailSrc(convertFileSrc(thumbnailPath));
       })
       .catch(() => {
-        // Rust가 아직 디코딩하지 못하는 형식이면 원본을 보여줍니다.
-        if (!isCancelled) setThumbnailSrc(convertFileSrc(image.path));
+        // 변환이 필요한 형식(RAW/HEIC)은 원본 폴백이 깨진 그림이 되므로 플레이스홀더를 유지합니다.
+        if (!isCancelled && !needsPreviewConversion(image.path)) {
+          setThumbnailSrc(convertFileSrc(image.path));
+        }
       });
 
     return () => {

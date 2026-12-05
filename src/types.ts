@@ -15,3 +15,21 @@ export interface ExtensionAssociationStatus {
   /** 전체 지원 확장자 개수 */
   totalExtensions: number;
 }
+
+/** EXIF 정보 (Rust `get_exif_info`와 공유) */
+export interface ExifInfo {
+  camera: string | null;
+  dateTime: string | null;
+  gpsLatitude: number | null;
+  gpsLongitude: number | null;
+  orientation: number | null;
+}
+
+/** EXIF 정보 (Rust `get_exif_info`와 공유) */
+export interface ExifInfo {
+  camera: string | null;
+  dateTime: string | null;
+  gpsLatitude: number | null;
+  gpsLongitude: number | null;
+  orientation: number | null;
+}

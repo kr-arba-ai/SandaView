@@ -48,3 +48,28 @@ pub async fn clear_thumbnail_cache(app: tauri::AppHandle) -> Result<usize, Strin
     .await
     .map_err(|err| format!("썸네일 정리 작업을 실행할 수 없습니다: {err}"))?
 }
+
+/// 브라우저가 표시할 수 없는 형식(RAW/HEIC 등)의 미리보기 JPEG 경로를 돌려줍니다.
+/// (백그라운드 스레드에서 실행)
+#[tauri::command]
+pub async fn get_preview_image(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    let cache_dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|err| format!("캐시 폴더를 찾을 수 없습니다: {err}"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::preview::get_or_create_preview(&cache_dir, &path)
+    })
+    .await
+    .map_err(|err| format!("미리보기 작업을 실행할 수 없습니다: {err}"))?
+}
+
+/// 파일의 EXIF 정보(카메라/날짜/GPS)를 읽어 돌려줍니다. (백그라운드 스레드에서 실행)
+#[tauri::command]
+pub async fn get_exif_info(path: String) -> Result<crate::exif::ExifInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::exif::read_exif_info(std::path::Path::new(&path))
+    })
+    .await
+    .map_err(|err| format!("EXIF 작업을 실행할 수 없습니다: {err}"))
+}

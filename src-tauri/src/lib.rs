@@ -1,7 +1,9 @@
 mod clipboard;
 mod commands;
+mod exif;
 mod file_association;
 mod open_file;
+mod preview;
 mod scanner;
 mod thumbnail;
 mod trash;
@@ -24,6 +26,8 @@ pub fn run() {
             commands::scan_images,
             commands::get_thumbnail,
             commands::clear_thumbnail_cache,
+            commands::get_preview_image,
+            commands::get_exif_info,
             clipboard::copy_image_to_clipboard,
             trash::trash_image,
             watcher::set_watched_folder,

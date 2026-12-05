@@ -29,9 +29,12 @@ arboard = { version = "3", features = ["wayland-data-control"] }
 trash = "3"
 notify = "8"
 tauri-plugin-single-instance = "2"
+rawler = "0.8"
+kamadak-exif = "0.5"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
+windows = { version = "0.62", features = ["Win32_Graphics_Imaging", "Win32_System_Com", "Win32_Foundation"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "ico", "tiff", "rayon"] }
 
 
