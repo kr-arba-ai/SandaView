@@ -149,16 +149,30 @@ button.large {
   gap: 10px;
 }
 
-.grid {
+.virtual-grid {
+  position: relative;
+  width: 100%;
+}
+
+.virtual-grid-inner {
+  position: relative;
+  width: 100%;
+}
+
+.virtual-row {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 12px;
+  width: 100%;
 }
 
 .card {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  height: 204px;
   padding: 8px;
   text-align: left;
   background-color: #1d1d1d;
