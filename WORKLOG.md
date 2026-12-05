@@ -354,6 +354,8 @@
 - `master`를 `https://github.com/kr-arba-ai/SandaView.git`에 푸시함.
 - 릴리스 `v0.1.0`을 만들고 MSI 에셋을 올림.
   다운로드: https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.0/Sanda.View_0.1.0_x64_en-US.msi
+- 창 위치 저장 수정 후 버전을 올려 `v0.1.1` 릴리스를 만들고 MSI를 다시 올림.
+  다운로드: https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.1/Sanda.View_0.1.1_x64_en-US.msi
   (업로드 시 파일명의 공백은 GitHub에서 점으로 바뀜)
 
 ### HTML 작업 정리 / 릴리즈 본문 수정
