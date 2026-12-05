@@ -198,7 +198,7 @@
 - 생성된 WiX에 확장자별 ProgId(`Sanda View.jpg` 등)가 등록되는 것을 확인함.
 - 이후 휠 멈춤 범위/가운데 클릭 이동 모드 변경을 포함해 MSI를 다시 빌드함 (동일 경로, 2.93 MiB).
 - 최신 변경(RAW/HEIC 프리뷰, EXIF 패널/자동 회전, 그리드 가상화, 커스텀 프로토콜)을 포함해 MSI를 다시 빌드함 (동일 경로, 4.68 MiB).
-- 창 위치 저장 수정과 함께 버전을 0.1.1로 올려 MSI를 다시 빌드함 (4.71 MiB).
+- 버전을 0.1.0으로 되돌려 최신 코드로 MSI를 다시 빌드함 (4.71 MiB).
 
 ### 휠 멈춤 범위 / 가운데 버튼 이동 모드 수정
 
@@ -354,8 +354,7 @@
 - `master`를 `https://github.com/kr-arba-ai/SandaView.git`에 푸시함.
 - 릴리스 `v0.1.0`을 만들고 MSI 에셋을 올림.
   다운로드: https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.0/Sanda.View_0.1.0_x64_en-US.msi
-- 창 위치 저장 수정 후 버전을 올려 `v0.1.1` 릴리스를 만들고 MSI를 다시 올림.
-  다운로드: https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.1/Sanda.View_0.1.1_x64_en-US.msi
+- 기존 릴리스와 태그를 모두 지우고, 최신 MSI로 `v0.1.0` 릴리스를 새로 게시함.
   (업로드 시 파일명의 공백은 GitHub에서 점으로 바뀜)
 
 ### HTML 작업 정리 / 릴리즈 본문 수정
