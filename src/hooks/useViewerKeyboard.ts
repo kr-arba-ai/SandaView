@@ -15,7 +15,7 @@ import type { FitMode } from "../lib/viewerMath";
  * - 1 / 2 / 3 : 가로 맞춤 / 세로 맞춤 / 전체 맞춤
  * - R: 시계 방향으로 90도 회전
  * - Tab: 하단 정보바 켜기/끄기
- * - Esc: 목록으로 돌아가기
+ * - Esc: 목록으로 돌아가기 (이동 모드 중에는 이동 모드만 끕니다)
  */
 interface UseViewerKeyboardOptions {
   isDeleteConfirmOpen: boolean;
@@ -33,6 +33,8 @@ interface UseViewerKeyboardOptions {
   onCancelDelete: () => void;
   onConfirmDelete: () => void;
   onToggleInfoBar: () => void;
+  isMiddleMoveActive: boolean;
+  onCancelMiddleMove: () => void;
 }
 
 export function useViewerKeyboard({
@@ -51,6 +53,8 @@ export function useViewerKeyboard({
   onCancelDelete,
   onConfirmDelete,
   onToggleInfoBar,
+  isMiddleMoveActive,
+  onCancelMiddleMove,
 }: UseViewerKeyboardOptions): void {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -63,7 +67,10 @@ export function useViewerKeyboard({
 
       const isCopyShortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c";
 
-      if (isCopyShortcut) {
+      if (isMiddleMoveActive && event.key === "Escape") {
+        event.preventDefault();
+        onCancelMiddleMove();
+      } else if (isCopyShortcut) {
         event.preventDefault();
         onCopyCurrentImage();
       } else if (event.key === "Delete") {
@@ -124,5 +131,7 @@ export function useViewerKeyboard({
     onCancelDelete,
     onConfirmDelete,
     onToggleInfoBar,
+    isMiddleMoveActive,
+    onCancelMiddleMove,
   ]);
 }

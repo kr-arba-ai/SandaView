@@ -6,8 +6,9 @@ import type { Size } from "../lib/viewerMath";
  *
  * 동작 규칙
  * 1. 세로 휠: 이미지 안에서 위/아래로 팬합니다. 좌우는 팬하지 않습니다.
- * 2. 스크롤 끝에 닿으면 이미지는 그대로 멈춥니다(튕김 없음).
+ * 2. 스크롤 여유(넘치는 부분)가 있을 때만 끝에 닿으면 이미지는 그대로 멈춥니다(튕김 없음).
  *    그 상태에서 잠시 뒤에 다시 휠해야 다음/이전 이미지로 넘어갑니다.
+ *    스크롤 여유가 없으면 멈추지 않고 곧바로 넘어갑니다.
  *    반대 방향으로 휠하거나 팬을 시작하면 걸림이 바로 풀립니다.
  * 3. 가로 휠(또는 Shift+휠): 팬하지 않고 곧바로 이전/다음 이미지로 넘어갑니다.
  * 4. Ctrl(또는 Cmd)+휠: 확대/축소합니다. (맞춤 해제는 호출 측에서 처리)
@@ -114,11 +115,22 @@ export function useViewerWheel({
       const isAtBottomEdge = offset.y <= -maxPanY + 0.5;
 
       if (amount > 0 && isAtBottomEdge) {
-        handleWheelBeyondEdge("next");
+        if (maxPanY <= 0) {
+          // 스크롤 여유가 없으면 멈추지 않고 곧바로 넘어갑니다.
+          clearVerticalEdgeHold();
+          onNextImage();
+        } else {
+          handleWheelBeyondEdge("next");
+        }
         return;
       }
       if (amount < 0 && isAtTopEdge) {
-        handleWheelBeyondEdge("prev");
+        if (maxPanY <= 0) {
+          clearVerticalEdgeHold();
+          onPreviousImage();
+        } else {
+          handleWheelBeyondEdge("prev");
+        }
         return;
       }
 

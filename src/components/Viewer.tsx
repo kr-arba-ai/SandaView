@@ -44,6 +44,11 @@ function rotateVector(x: number, y: number, degrees: number): { x: number; y: nu
 /** 상단바 숨김 모드에서 포인터가 이 거리 안에 들어오면 상단바를 보여줍니다. */
 const TOP_BAR_REVEAL_ZONE_PX = 64;
 
+/** 팬 값을 이미지 경계 안쪽으로 제한합니다. */
+function clampPanValue(value: number, maxPan: number): number {
+  return Math.min(maxPan, Math.max(-maxPan, value));
+}
+
 /**
  * 이미지 뷰어 화면입니다.
  *
@@ -53,8 +58,10 @@ const TOP_BAR_REVEAL_ZONE_PX = 64;
  *
  * 팬 규칙:
  * - 왼쪽 버튼 드래그: 세로 방향만 팬합니다.
- * - 휠 버튼(가운데 버튼)을 누르면 기본 이동(이미지 이동) 모드가 되며,
- *   누른 채 끌면 가로/세로 모두 팬합니다. 클릭만으로는 넘어가지 않습니다.
+ * - 휠 버튼(가운데 버튼)을 한 번 클릭하면 기본 이동 모드가 켜지고,
+ *   버튼을 계속 누르지 않아도 마우스를 움직이면 이미지가 따라 이동합니다.
+ *   다시 클릭하거나 Esc를 누르면 이동 모드가 꺼집니다.
+ * - 모든 팬 이동은 이미지 경계까지만 이동합니다. (이미지 밖으로 끌 수 없음)
  */
 interface ViewerProps {
   images: ImageInfo[];
@@ -85,7 +92,6 @@ export default function Viewer({
   const stageRef = useRef<HTMLDivElement>(null);
 
   const panDragStart = useRef<{
-    button: number;
     pointerX: number;
     pointerY: number;
     offsetX: number;
@@ -103,6 +109,16 @@ export default function Viewer({
   const [hideTopBar, setHideTopBar] = useState<boolean>(() => loadHideTopBar());
   const [isTopBarHovered, setIsTopBarHovered] = useState(false);
   const [showInfoBar, setShowInfoBar] = useState<boolean>(() => loadShowInfoBar());
+
+  // 휠 버튼 클릭으로 켜지는 이동 모드의 시작점과 시작 오프셋입니다.
+  const [middleMove, setMiddleMove] = useState<{
+    pointerX: number;
+    pointerY: number;
+    stageX: number;
+    stageY: number;
+    offsetX: number;
+    offsetY: number;
+  } | null>(null);
 
   // 다른 이미지로 넘어가면 줌/회전/팬 상태를 기본값으로 되돌립니다.
   // 맞춤 모드는 마지막으로 선택한 모드를 불러와 적용합니다.
@@ -174,6 +190,7 @@ export default function Viewer({
    */
   const zoomAtPointer = useCallback(
     (factor: number, clientX: number, clientY: number) => {
+      setMiddleMove(null);
       const stageElement = stageRef.current;
       if (!stageElement || !naturalSize) {
         setZoom(clampZoom(effectiveZoom * factor));
@@ -219,12 +236,44 @@ export default function Viewer({
     [effectiveZoom, naturalSize, offset, rotationDegrees],
   );
 
+  // 휠로 팬하면 이동 모드를 끕니다. (이동 모드 기준점으로 스냅백하지 않도록)
+  const moveImageFromWheel = useCallback((nextOffset: { x: number; y: number }) => {
+    setMiddleMove(null);
+    setOffset(nextOffset);
+  }, []);
+
+  // 휠 버튼 클릭으로 켜진 이동 모드: 버튼을 누르지 않아도 마우스 이동을 따라갑니다.
+  // 이동 범위는 이미지 경계 안쪽으로 제한합니다. 다시 클릭하면 꺼집니다.
+  useEffect(() => {
+    const activeMiddleMove = middleMove;
+    if (!activeMiddleMove) return undefined;
+    const { pointerX, pointerY, offsetX, offsetY } = activeMiddleMove;
+
+    function handlePointerMove(event: PointerEvent) {
+      setOffset({
+        x: clampPanValue(offsetX + (event.clientX - pointerX), maxPan.x),
+        y: clampPanValue(offsetY + (event.clientY - pointerY), maxPan.y),
+      });
+    }
+
+    function handlePointerDown() {
+      setMiddleMove(null);
+    }
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [middleMove, maxPan.x, maxPan.y]);
+
   const { clearVerticalEdgeHold } = useViewerWheel({
     stageRef,
     stageSize,
     offset,
     maxPanY: maxPan.y,
-    onMoveImage: setOffset,
+    onMoveImage: moveImageFromWheel,
     onZoomAtPointer: zoomAtPointer,
     onPreviousImage: showPreviousImage,
     onNextImage: showNextImage,
@@ -233,6 +282,7 @@ export default function Viewer({
   const applyFitMode = useCallback(
     (nextFitMode: FitMode) => {
       clearVerticalEdgeHold();
+      setMiddleMove(null);
       setFitMode(nextFitMode);
       saveLastFitMode(nextFitMode);
       setOffset({ x: 0, y: 0 });
@@ -243,6 +293,7 @@ export default function Viewer({
   const zoomByFactor = useCallback(
     (factor: number) => {
       clearVerticalEdgeHold();
+      setMiddleMove(null);
       setZoom(clampZoom(effectiveZoom * factor));
       setFitMode(null);
     },
@@ -253,6 +304,7 @@ export default function Viewer({
   const zoomOut = useCallback(() => zoomByFactor(1 / 1.25), [zoomByFactor]);
 
   const rotateClockwise = useCallback(() => {
+    setMiddleMove(null);
     setRotationDegrees((current) => (current + 90) % 360);
   }, []);
 
@@ -260,6 +312,7 @@ export default function Viewer({
   const toggleActualSize = useCallback(() => {
     if (fitMode) {
       clearVerticalEdgeHold();
+      setMiddleMove(null);
       setZoom(1);
       setFitMode(null);
       setOffset({ x: 0, y: 0 });
@@ -305,6 +358,8 @@ export default function Viewer({
     saveShowInfoBar(nextShouldShow);
   }, [showInfoBar]);
 
+  const cancelMiddleMove = useCallback(() => setMiddleMove(null), []);
+
   useViewerKeyboard({
     isDeleteConfirmOpen,
     onClose,
@@ -321,6 +376,8 @@ export default function Viewer({
     onCancelDelete: cancelDelete,
     onConfirmDelete: confirmDelete,
     onToggleInfoBar: toggleInfoBar,
+    isMiddleMoveActive: middleMove !== null,
+    onCancelMiddleMove: cancelMiddleMove,
   });
 
   if (!image) return null;
@@ -338,31 +395,39 @@ export default function Viewer({
 
   function handleImagePointerDown(event: ReactPointerEvent<HTMLImageElement>) {
     if (event.button === 1) {
-      // 휠 버튼(가운데 버튼)을 누르면 기본 이동 모드가 되어 가로/세로 모두 팬합니다.
+      // 휠 버튼(가운데 버튼) 클릭: 기본 이동 모드를 켜거나 끕니다.
+      // 켜진 뒤에는 버튼을 누르지 않아도 마우스 이동에 따라 이미지가 움직입니다.
       event.preventDefault();
       clearVerticalEdgeHold();
-      panDragStart.current = {
-        button: 1,
+      if (middleMove) {
+        setMiddleMove(null);
+        return;
+      }
+      const stageRect = stageRef.current?.getBoundingClientRect();
+      setMiddleMove({
         pointerX: event.clientX,
         pointerY: event.clientY,
+        stageX: event.clientX - (stageRect?.left ?? 0),
+        stageY: event.clientY - (stageRect?.top ?? 0),
         offsetX: offset.x,
         offsetY: offset.y,
-      };
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        // 포인터 캡처가 실패해도 드래그는 계속됩니다.
-      }
+      });
       return;
     }
 
     if (event.button !== 0) return;
+
+    // 이동 모드가 켜져 있을 때의 클릭은 모드 끄기만 하고 드래그를 시작하지 않습니다.
+    if (middleMove) {
+      setMiddleMove(null);
+      return;
+    }
+
     // 전체 맞춤 상태에서는 움직일 수 있는 여유가 없습니다.
     if (fitMode === "all") return;
 
     clearVerticalEdgeHold();
     panDragStart.current = {
-      button: 0,
       pointerX: event.clientX,
       pointerY: event.clientY,
       offsetX: offset.x,
@@ -375,13 +440,12 @@ export default function Viewer({
     const dragStart = panDragStart.current;
     if (!dragStart) return;
 
-    const movedX = event.clientX - dragStart.pointerX;
     const movedY = event.clientY - dragStart.pointerY;
 
     setOffset((previousOffset) => ({
-      // 왼쪽 버튼 드래그는 세로만, 휠 버튼 드래그는 가로/세로 모두 이동합니다.
-      x: dragStart.button === 1 ? dragStart.offsetX + movedX : previousOffset.x,
-      y: dragStart.offsetY + movedY,
+      // 왼쪽 버튼 드래그는 세로만 이동하며, 이미지 경계를 넘어가지 않습니다.
+      x: previousOffset.x,
+      y: clampPanValue(dragStart.offsetY + movedY, maxPan.y),
     }));
   }
 
@@ -399,7 +463,7 @@ export default function Viewer({
     <div
       className={`viewer${hideTopBar ? " auto-hide-topbar" : ""}${
         isTopBarHovered ? " topbar-visible" : ""
-      }`}
+      }${middleMove ? " middle-move-active" : ""}`}
       onMouseMove={handleViewerMouseMove}
       onMouseLeave={() => setIsTopBarHovered(false)}
     >
@@ -432,7 +496,7 @@ export default function Viewer({
             width: naturalSize?.width,
             height: naturalSize?.height,
             transform: `translate(${offset.x}px, ${offset.y}px) scale(${effectiveZoom}) rotate(${rotationDegrees}deg)`,
-            cursor: fitMode === "all" ? "default" : "grab",
+            cursor: middleMove ? "move" : fitMode === "all" ? "default" : "grab",
           }}
           onLoad={handleImageLoad}
           onDoubleClick={toggleActualSize}
@@ -441,6 +505,15 @@ export default function Viewer({
           onPointerUp={finishImageDrag}
           onPointerCancel={finishImageDrag}
         />
+        {middleMove && (
+          <div
+            className="middle-move-indicator"
+            style={{ left: middleMove.stageX, top: middleMove.stageY }}
+            aria-hidden="true"
+          >
+            ✥
+          </div>
+        )}
       </div>
 
       {showInfoBar && <ViewerInfo image={image} />}
