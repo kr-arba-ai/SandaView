@@ -352,7 +352,13 @@ button.large {
   border: 1px solid #3d3d3d;
   border-radius: 8px;
   background-color: rgba(18, 18, 18, 0.82);
-  pointer-events: none;
+  pointer-events: auto;
+  transition: top 0.16s ease;
+}
+
+/* 상단바가 내려오면 그 아래로 미니맵을 이동합니다. */
+.viewer.auto-hide-topbar.topbar-visible .image-navigator {
+  top: calc(var(--topbar-height, 54px) + 8px);
 }
 
 .navigator-box {
@@ -360,6 +366,12 @@ button.large {
   max-width: 40vw;
   overflow: hidden;
   background-color: #000000;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.navigator-box.is-dragging {
+  cursor: grabbing;
 }
 
 .navigator-img {
@@ -374,16 +386,6 @@ button.large {
   border: 2px solid #ffffff;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
   background-color: rgba(47, 102, 184, 0.22);
-}
-
-.navigator-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 6px;
-  color: #d8d8d8;
-  font-size: 11px;
-  white-space: nowrap;
 }
 
 .viewer-info {

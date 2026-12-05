@@ -1,3 +1,4 @@
+import { useState, type PointerEvent as ReactPointerEvent } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { getRotatedSize, type Size } from "../lib/viewerMath";
 
@@ -5,7 +6,7 @@ import { getRotatedSize, type Size } from "../lib/viewerMath";
  * 확대됐을 때 전체 이미지에서 지금 보이는 영역을 대략적으로 보여주는 미니맵입니다.
  *
  * - 작은 썸네일 위에 현재 보이는 영역을 사각형으로 표시합니다.
- * - 전체 이미지 크기와 보이는 영역의 크기를 함께 알려줍니다.
+ * - 미니맵을 클릭하거나 끌면 그 위치가 화면 중앙에 오도록 이미지를 이동합니다.
  * - 전체가 화면에 다 들어갈 때(스크롤 여유 없음)는 렌더링하지 않습니다.
  */
 interface ImageNavigatorProps {
@@ -15,6 +16,8 @@ interface ImageNavigatorProps {
   rotationDegrees: number;
   effectiveZoom: number;
   offset: { x: number; y: number };
+  /** 미니맵에서 클릭/드래그한 위치(전체 이미지 대비 비율 0~1)를 알려줍니다. */
+  onSelectPosition: (relativeX: number, relativeY: number) => void;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -28,7 +31,10 @@ export default function ImageNavigator({
   rotationDegrees,
   effectiveZoom,
   offset,
+  onSelectPosition,
 }: ImageNavigatorProps) {
+  const [isDragging, setIsDragging] = useState(false);
+
   const rotatedSize = getRotatedSize(naturalSize, rotationDegrees);
   if (!rotatedSize || !stageSize || effectiveZoom <= 0) return null;
 
@@ -56,14 +62,47 @@ export default function ImageNavigator({
 
   const boxWidth = Math.min(176, Math.round((180 * rotatedSize.width) / rotatedSize.height));
 
+  function moveToPointer(event: ReactPointerEvent<HTMLDivElement>) {
+    const boxRect = event.currentTarget.getBoundingClientRect();
+    if (boxRect.width <= 0 || boxRect.height <= 0) return;
+    onSelectPosition(
+      clamp((event.clientX - boxRect.left) / boxRect.width, 0, 1),
+      clamp((event.clientY - boxRect.top) / boxRect.height, 0, 1),
+    );
+  }
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    setIsDragging(true);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // 포인터 캡처가 실패해도 이동은 계속됩니다.
+    }
+    moveToPointer(event);
+  }
+
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (isDragging) moveToPointer(event);
+  }
+
+  function finishDragging() {
+    setIsDragging(false);
+  }
+
   return (
     <div className="image-navigator">
       <div
-        className="navigator-box"
+        className={`navigator-box${isDragging ? " is-dragging" : ""}`}
         style={{
           aspectRatio: `${rotatedSize.width} / ${rotatedSize.height}`,
           width: `${boxWidth}px`,
         }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDragging}
+        onPointerCancel={finishDragging}
       >
         <img
           className="navigator-img"
@@ -80,18 +119,6 @@ export default function ImageNavigator({
             height: `${Math.min(100, (visibleHeight / rotatedSize.height) * 100)}%`,
           }}
         />
-      </div>
-      <div className="navigator-info">
-        <span>
-          전체 {rotatedSize.width}×{rotatedSize.height}
-        </span>
-        <span>
-          영역 {Math.round(Math.min(visibleWidth, rotatedSize.width))}×
-          {Math.round(Math.min(visibleHeight, rotatedSize.height))}
-        </span>
-        <span>
-          위치 {Math.round(visibleLeft)}, {Math.round(visibleTop)}
-        </span>
       </div>
     </div>
   );

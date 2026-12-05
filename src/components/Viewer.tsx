@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type MouseEvent as ReactMouseEvent,
   type SyntheticEvent,
+  type CSSProperties,
 } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import type { ImageInfo } from "../types";
@@ -15,6 +16,7 @@ import {
   clampZoom,
   computeFitScale,
   computeMaxPan,
+  getRotatedSize,
   type FitMode,
   type Size,
 } from "../lib/viewerMath";
@@ -111,6 +113,7 @@ export default function Viewer({
   const [isTopBarHovered, setIsTopBarHovered] = useState(false);
   const [showInfoBar, setShowInfoBar] = useState<boolean>(() => loadShowInfoBar());
   const [showNavigator, setShowNavigator] = useState<boolean>(() => loadShowNavigator());
+  const [topBarHeight, setTopBarHeight] = useState(54);
 
   // 다른 이미지로 넘어가면 줌/회전/팬 상태를 기본값으로 되돌립니다.
   // 맞춤 모드는 마지막으로 선택한 모드를 불러와 적용합니다.
@@ -136,6 +139,21 @@ export default function Viewer({
   const effectiveZoom = fitMode ? (fitScale ?? 1) : zoom;
   const maxPan = computeMaxPan(stageSize, naturalSize, rotationDegrees, effectiveZoom);
   const zoomLabel = fitMode ? FIT_LABEL[fitMode] : `${Math.round(effectiveZoom * 100)}%`;
+
+  // 상단바가 내려올 때 미니맵을 그만큼 아래로 옮기기 위한 높이를 측정합니다.
+  useLayoutEffect(() => {
+    const toolbarElement =
+      stageRef.current?.parentElement?.querySelector<HTMLElement>(".viewer-toolbar");
+    if (!toolbarElement) return undefined;
+
+    const updateTopBarHeight = () =>
+      setTopBarHeight(toolbarElement.getBoundingClientRect().height);
+    updateTopBarHeight();
+
+    const resizeObserver = new ResizeObserver(updateTopBarHeight);
+    resizeObserver.observe(toolbarElement);
+    return () => resizeObserver.disconnect();
+  }, []);
 
   // 축소해서 이미지가 스테이지에 완전히 들어가면(빈 공간이 생기면) 바로 가운데로 맞춥니다.
   // 클릭해서 맞추기를 다시 누르지 않아도 됩니다.
@@ -245,6 +263,27 @@ export default function Viewer({
     onPreviousImage: showPreviousImage,
     onNextImage: showNextImage,
   });
+
+  // 미니맵에서 선택한 위치를 화면 중앙에 오도록 이미지를 이동합니다.
+  const moveImageToNavigatorPosition = useCallback(
+    (relativeX: number, relativeY: number) => {
+      const rotatedSize = getRotatedSize(naturalSize, rotationDegrees);
+      if (!rotatedSize) return;
+
+      clearVerticalEdgeHold();
+      setOffset({
+        x: clampPanValue(
+          (rotatedSize.width / 2 - relativeX * rotatedSize.width) * effectiveZoom,
+          maxPan.x,
+        ),
+        y: clampPanValue(
+          (rotatedSize.height / 2 - relativeY * rotatedSize.height) * effectiveZoom,
+          maxPan.y,
+        ),
+      });
+    },
+    [clearVerticalEdgeHold, effectiveZoom, maxPan.x, maxPan.y, naturalSize, rotationDegrees],
+  );
 
   const applyFitMode = useCallback(
     (nextFitMode: FitMode) => {
@@ -422,6 +461,7 @@ export default function Viewer({
       onMouseMove={handleViewerMouseMove}
       onMouseLeave={() => setIsTopBarHovered(false)}
       onPointerDown={handleSideButtonPointerDown}
+      style={{ "--topbar-height": `${topBarHeight}px` } as CSSProperties}
     >
       <ViewerToolbar
         fileName={image.name}
@@ -471,6 +511,7 @@ export default function Viewer({
             rotationDegrees={rotationDegrees}
             effectiveZoom={effectiveZoom}
             offset={offset}
+            onSelectPosition={moveImageToNavigatorPosition}
           />
         )}
       </div>
