@@ -9,6 +9,8 @@ import type { FitMode } from "../lib/viewerMath";
  * - Ctrl+C (또는 Cmd+C): 현재 이미지 복사
  * - Delete: 삭제 확인 모달 열기
  * - ← / → : 이전/다음 이미지
+ * - PageUp / PageDown: 이전/다음 이미지
+ * - Home / End: 첫 번째/마지막 이미지
  * - + / - : 확대/축소
  * - 1 / 2 / 3 : 가로 맞춤 / 세로 맞춤 / 전체 맞춤
  * - R: 시계 방향으로 90도 회전
@@ -20,6 +22,8 @@ interface UseViewerKeyboardOptions {
   onClose: () => void;
   onPreviousImage: () => void;
   onNextImage: () => void;
+  onFirstImage: () => void;
+  onLastImage: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onApplyFitMode: (fitMode: FitMode) => void;
@@ -36,6 +40,8 @@ export function useViewerKeyboard({
   onClose,
   onPreviousImage,
   onNextImage,
+  onFirstImage,
+  onLastImage,
   onZoomIn,
   onZoomOut,
   onApplyFitMode,
@@ -69,6 +75,18 @@ export function useViewerKeyboard({
         onToggleInfoBar();
       } else if (event.key === "Escape") {
         onClose();
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        onFirstImage();
+      } else if (event.key === "End") {
+        event.preventDefault();
+        onLastImage();
+      } else if (event.key === "PageUp") {
+        event.preventDefault();
+        onPreviousImage();
+      } else if (event.key === "PageDown") {
+        event.preventDefault();
+        onNextImage();
       } else if (event.key === "ArrowLeft") {
         onPreviousImage();
       } else if (event.key === "ArrowRight") {
@@ -95,6 +113,8 @@ export function useViewerKeyboard({
     onClose,
     onPreviousImage,
     onNextImage,
+    onFirstImage,
+    onLastImage,
     onZoomIn,
     onZoomOut,
     onApplyFitMode,

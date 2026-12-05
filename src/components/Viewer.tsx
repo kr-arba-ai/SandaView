@@ -84,6 +84,11 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
   const [rotationDegrees, setRotationDegrees] = useState(0);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [toast, setToast] = useState<{ text: string; nonce: number } | null>(null);
+
+  const showToastMessage = useCallback((text: string) => {
+    // 연달아 눌러도 토스트 타이머가 새로 시작되도록 nonce를 함께 저장합니다.
+    setToast({ text, nonce: Date.now() });
+  }, []);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [hideTopBar, setHideTopBar] = useState<boolean>(() => loadHideTopBar());
   const [isTopBarHovered, setIsTopBarHovered] = useState(false);
@@ -114,13 +119,38 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
   const maxPan = computeMaxPan(stageSize, naturalSize, rotationDegrees, effectiveZoom);
   const zoomLabel = fitMode ? FIT_LABEL[fitMode] : `${Math.round(effectiveZoom * 100)}%`;
 
+  // 이전/다음 이미지: 첫 장과 마지막 장에서는 넘어가지 않고 토스트만 띄웁니다.
   const showPreviousImage = useCallback(() => {
-    onNavigate((index - 1 + images.length) % images.length);
-  }, [images.length, index, onNavigate]);
+    if (index <= 0) {
+      showToastMessage("첫 번째 이미지 입니다");
+      return;
+    }
+    onNavigate(index - 1);
+  }, [index, onNavigate, showToastMessage]);
 
   const showNextImage = useCallback(() => {
-    onNavigate((index + 1) % images.length);
-  }, [images.length, index, onNavigate]);
+    if (index >= images.length - 1) {
+      showToastMessage("마지막 이미지 입니다");
+      return;
+    }
+    onNavigate(index + 1);
+  }, [images.length, index, onNavigate, showToastMessage]);
+
+  const showFirstImage = useCallback(() => {
+    if (images.length === 0 || index === 0) {
+      showToastMessage("첫 번째 이미지 입니다");
+      return;
+    }
+    onNavigate(0);
+  }, [images.length, index, onNavigate, showToastMessage]);
+
+  const showLastImage = useCallback(() => {
+    if (images.length === 0 || index === images.length - 1) {
+      showToastMessage("마지막 이미지 입니다");
+      return;
+    }
+    onNavigate(images.length - 1);
+  }, [images.length, index, onNavigate, showToastMessage]);
 
   /**
    * 커서 위치를 기준으로 확대/축소합니다.
@@ -223,11 +253,6 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
     }
   }, [applyFitMode, clearVerticalEdgeHold, fitMode]);
 
-  const showToastMessage = useCallback((text: string) => {
-    // 연달아 눌러도 토스트 타이머가 새로 시작되도록 nonce를 함께 저장합니다.
-    setToast({ text, nonce: Date.now() });
-  }, []);
-
   useEffect(() => {
     if (!toast) return undefined;
     const timer = window.setTimeout(() => setToast(null), 1600);
@@ -276,6 +301,8 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
     onClose,
     onPreviousImage: showPreviousImage,
     onNextImage: showNextImage,
+    onFirstImage: showFirstImage,
+    onLastImage: showLastImage,
     onZoomIn: zoomIn,
     onZoomOut: zoomOut,
     onApplyFitMode: applyFitMode,
