@@ -162,6 +162,8 @@ button.large {
   padding: 8px;
   text-align: left;
   background-color: #1d1d1d;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 204px;
 }
 
 .card:hover {

@@ -1,17 +1,27 @@
 import { invoke } from "@tauri-apps/api/core";
 
 /**
- * 썸네일 요청의 동시 실행 개수를 제한하는 모듈입니다.
+ * 썸네일 요청을 한꺼번에 몰아넣지 않는 큐입니다.
  *
- * 빠르게 스크롤하면 한 번에 많은 이미지가 화면을 지나가는데,
- * 요청이 한꺼번에 몰리면 컴퓨터가 버벅입니다.
- * 그래서 실제로는 최대 4개까지만 Rust에 보내고 나머지는 줄을 서서 기다립니다.
+ * - 동시 실행은 최대 2개로 제한해 CPU를 갑자기 많이 쓰지 않게 합니다.
+ * - 화면에 실제로 보이는 요청(visible)을 여백 영역의 선행 요청(prefetch)보다
+ *   먼저 처리합니다. 줄을 서 있는 것만 순서를 바꿉니다.
+ * - 너무 오래 걸리는 요청은 버리고 다음 요청으로 넘어갑니다.
  */
 
-const MAX_CONCURRENT_THUMBNAIL_REQUESTS = 4;
+export type ThumbnailPriority = "visible" | "prefetch";
+
+const MAX_CONCURRENT_THUMBNAIL_REQUESTS = 2;
+const THUMBNAIL_REQUEST_TIMEOUT_MS = 8000;
+
+const PRIORITY_ORDER: Record<ThumbnailPriority, number> = {
+  visible: 0,
+  prefetch: 1,
+};
 
 interface ThumbnailRequestJob {
   path: string;
+  priority: ThumbnailPriority;
   resolve: (thumbnailPath: string) => void;
   reject: (reason: unknown) => void;
 }
@@ -25,19 +35,43 @@ function startNextJobs() {
     if (!job) break;
 
     activeRequestCount += 1;
-    invoke<string>("get_thumbnail", { path: job.path })
+
+    let timeoutTimer: number | null = null;
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      timeoutTimer = window.setTimeout(
+        () => reject(new Error("썸네일 요청 시간 초과")),
+        THUMBNAIL_REQUEST_TIMEOUT_MS,
+      );
+    });
+
+    Promise.race([
+      invoke<string>("get_thumbnail", { path: job.path }),
+      timeoutPromise,
+    ])
       .then(job.resolve, job.reject)
       .finally(() => {
+        if (timeoutTimer !== null) window.clearTimeout(timeoutTimer);
         activeRequestCount -= 1;
         startNextJobs();
       });
   }
 }
 
-/** 썸네일을 만들어 달라고 요청합니다. 동시 실행 개수는 내부에서 제한합니다. */
-export function requestThumbnail(path: string): Promise<string> {
+/** 썸네일을 만들어 달라고 요청합니다. 동시 실행 개수와 우선순위는 내부에서 관리합니다. */
+export function requestThumbnail(
+  path: string,
+  priority: ThumbnailPriority = "prefetch",
+): Promise<string> {
   return new Promise((resolve, reject) => {
-    waitingJobs.push({ path, resolve, reject });
+    const job: ThumbnailRequestJob = { path, priority, resolve, reject };
+
+    // visible 요청은 기다리고 있는 prefetch 요청보다 앞에 넣습니다.
+    const insertIndex = waitingJobs.findIndex(
+      (waitingJob) => PRIORITY_ORDER[waitingJob.priority] > PRIORITY_ORDER[priority],
+    );
+    if (insertIndex >= 0) waitingJobs.splice(insertIndex, 0, job);
+    else waitingJobs.push(job);
+
     startNextJobs();
   });
 }
