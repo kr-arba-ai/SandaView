@@ -1,0 +1,76 @@
+import type { FitMode } from "../lib/viewerMath";
+
+/** 뷰어 상단 툴바입니다. */
+interface ViewerToolbarProps {
+  fileName: string;
+  currentIndex: number;
+  totalCount: number;
+  /** 맞춤 모드면 모드 이름, 수동 줌이면 퍼센트 문자열 */
+  zoomLabel: string;
+  fitMode: FitMode | null;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onApplyFitMode: (fitMode: FitMode) => void;
+  onRotateClockwise: () => void;
+  onClose: () => void;
+}
+
+export default function ViewerToolbar({
+  fileName,
+  currentIndex,
+  totalCount,
+  zoomLabel,
+  fitMode,
+  onZoomIn,
+  onZoomOut,
+  onApplyFitMode,
+  onRotateClockwise,
+  onClose,
+}: ViewerToolbarProps) {
+  return (
+    <header className="viewer-toolbar">
+      <span className="viewer-title">{fileName}</span>
+      <span className="viewer-counter">
+        {currentIndex + 1} / {totalCount}
+      </span>
+      <div className="viewer-actions">
+        <button type="button" onClick={onZoomOut}>
+          −
+        </button>
+        <span className="zoom-label">{zoomLabel}</span>
+        <button type="button" onClick={onZoomIn}>
+          +
+        </button>
+        <div className="fit-group">
+          <button
+            type="button"
+            className={fitMode === "width" ? "active" : undefined}
+            onClick={() => onApplyFitMode("width")}
+          >
+            가로 맞춤
+          </button>
+          <button
+            type="button"
+            className={fitMode === "height" ? "active" : undefined}
+            onClick={() => onApplyFitMode("height")}
+          >
+            세로 맞춤
+          </button>
+          <button
+            type="button"
+            className={fitMode === "all" ? "active" : undefined}
+            onClick={() => onApplyFitMode("all")}
+          >
+            전체 맞춤
+          </button>
+        </div>
+        <button type="button" onClick={onRotateClockwise}>
+          회전
+        </button>
+        <button type="button" onClick={onClose}>
+          목록으로
+        </button>
+      </div>
+    </header>
+  );
+}

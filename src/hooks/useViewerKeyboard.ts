@@ -1,0 +1,100 @@
+import { useEffect } from "react";
+import type { FitMode } from "../lib/viewerMath";
+
+/**
+ * 뷰어에서 키보드 단축키를 처리하는 훅입니다.
+ *
+ * 단축키 목록
+ * - 삭제 확인 모달이 열려 있을 때: Esc 취소 / Enter 확인
+ * - Ctrl+C (또는 Cmd+C): 현재 이미지 복사
+ * - Delete: 삭제 확인 모달 열기
+ * - ← / → : 이전/다음 이미지
+ * - + / - : 확대/축소
+ * - 1 / 2 / 3 : 가로 맞춤 / 세로 맞춤 / 전체 맞춤
+ * - R: 시계 방향으로 90도 회전
+ * - Esc: 목록으로 돌아가기
+ */
+interface UseViewerKeyboardOptions {
+  isDeleteConfirmOpen: boolean;
+  onClose: () => void;
+  onPreviousImage: () => void;
+  onNextImage: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onApplyFitMode: (fitMode: FitMode) => void;
+  onRotateClockwise: () => void;
+  onCopyCurrentImage: () => void;
+  onRequestDelete: () => void;
+  onCancelDelete: () => void;
+  onConfirmDelete: () => void;
+}
+
+export function useViewerKeyboard({
+  isDeleteConfirmOpen,
+  onClose,
+  onPreviousImage,
+  onNextImage,
+  onZoomIn,
+  onZoomOut,
+  onApplyFitMode,
+  onRotateClockwise,
+  onCopyCurrentImage,
+  onRequestDelete,
+  onCancelDelete,
+  onConfirmDelete,
+}: UseViewerKeyboardOptions): void {
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      // 삭제 확인 모달이 열려 있으면 모달 전용 키만 처리합니다.
+      if (isDeleteConfirmOpen) {
+        if (event.key === "Escape") onCancelDelete();
+        else if (event.key === "Enter") onConfirmDelete();
+        return;
+      }
+
+      const isCopyShortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c";
+
+      if (isCopyShortcut) {
+        event.preventDefault();
+        onCopyCurrentImage();
+      } else if (event.key === "Delete") {
+        event.preventDefault();
+        onRequestDelete();
+      } else if (event.key === "Escape") {
+        onClose();
+      } else if (event.key === "ArrowLeft") {
+        onPreviousImage();
+      } else if (event.key === "ArrowRight") {
+        onNextImage();
+      } else if (event.key === "+" || event.key === "=") {
+        onZoomIn();
+      } else if (event.key === "-") {
+        onZoomOut();
+      } else if (event.key === "1") {
+        onApplyFitMode("width");
+      } else if (event.key === "2") {
+        onApplyFitMode("height");
+      } else if (event.key === "3" || event.key === "0") {
+        onApplyFitMode("all");
+      } else if (event.key === "r" || event.key === "R") {
+        onRotateClockwise();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    isDeleteConfirmOpen,
+    onClose,
+    onPreviousImage,
+    onNextImage,
+    onZoomIn,
+    onZoomOut,
+    onApplyFitMode,
+    onRotateClockwise,
+    onCopyCurrentImage,
+    onRequestDelete,
+    onCancelDelete,
+    onConfirmDelete,
+  ]);
+}

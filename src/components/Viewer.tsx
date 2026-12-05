@@ -1,0 +1,289 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type SyntheticEvent,
+} from "react";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import type { ImageInfo } from "../types";
+import {
+  FIT_LABEL,
+  clampZoom,
+  computeFitScale,
+  computeMaxPan,
+  type FitMode,
+  type Size,
+} from "../lib/viewerMath";
+import { useStageSize } from "../hooks/useStageSize";
+import { useViewerKeyboard } from "../hooks/useViewerKeyboard";
+import { useViewerWheel } from "../hooks/useViewerWheel";
+import ViewerToolbar from "./ViewerToolbar";
+import ViewerInfo from "./ViewerInfo";
+import CenterToast from "./CenterToast";
+import DeleteConfirmModal from "./DeleteConfirmModal";
+
+/**
+ * 이미지 뷰어 화면입니다.
+ *
+ * 상태(줌/회전/팬/맞춤)와 행동(복사/삭제)만 여기서 관리하고,
+ * 크기 계산은 viewerMath, 키보드/휠 처리는 훅,
+ * 화면 조각은 하위 컴포넌트에 맡깁니다.
+ */
+interface ViewerProps {
+  images: ImageInfo[];
+  index: number;
+  onClose: () => void;
+  onNavigate: (index: number) => void;
+  onDeleted: (path: string) => void;
+}
+
+export default function Viewer({ images, index, onClose, onNavigate, onDeleted }: ViewerProps) {
+  const image = images[index];
+  const stageRef = useRef<HTMLDivElement>(null);
+  const panDragStart = useRef<{
+    pointerX: number;
+    pointerY: number;
+    offsetX: number;
+    offsetY: number;
+  } | null>(null);
+
+  const stageSize = useStageSize(stageRef);
+
+  const [naturalSize, setNaturalSize] = useState<Size | null>(null);
+  const [fitMode, setFitMode] = useState<FitMode | null>("all");
+  const [zoom, setZoom] = useState(1);
+  const [rotationDegrees, setRotationDegrees] = useState(0);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [toast, setToast] = useState<{ text: string; nonce: number } | null>(null);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+
+  // 다른 이미지로 넘어가면 줌/회전/팬 상태를 기본값으로 되돌립니다.
+  const currentImagePath = image?.path;
+  useEffect(() => {
+    const currentImage =
+      images.find((candidate) => candidate.path === currentImagePath) ?? image;
+    setNaturalSize(
+      currentImage && currentImage.width !== null && currentImage.height !== null
+        ? { width: currentImage.width, height: currentImage.height }
+        : null,
+    );
+    setFitMode("all");
+    setZoom(1);
+    setRotationDegrees(0);
+    setOffset({ x: 0, y: 0 });
+    // `image`와 `images`는 currentImagePath에서 파생되므로 경로 변경 시점에만 실행합니다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentImagePath]);
+
+  // 맞춤 배율과 수동 줌을 합쳐 실제로 화면에 적용할 배율을 만듭니다.
+  const fitScale = computeFitScale(stageSize, naturalSize, rotationDegrees, fitMode);
+  const effectiveZoom = fitMode ? (fitScale ?? 1) : zoom;
+  const maxPan = computeMaxPan(stageSize, naturalSize, rotationDegrees, effectiveZoom);
+  const zoomLabel = fitMode ? FIT_LABEL[fitMode] : `${Math.round(effectiveZoom * 100)}%`;
+
+  const showPreviousImage = useCallback(() => {
+    onNavigate((index - 1 + images.length) % images.length);
+  }, [images.length, index, onNavigate]);
+
+  const showNextImage = useCallback(() => {
+    onNavigate((index + 1) % images.length);
+  }, [images.length, index, onNavigate]);
+
+  const applyFitMode = useCallback((nextFitMode: FitMode) => {
+    setFitMode(nextFitMode);
+    setOffset({ x: 0, y: 0 });
+  }, []);
+
+  const zoomByFactor = useCallback(
+    (factor: number) => {
+      setZoom(clampZoom(effectiveZoom * factor));
+      setFitMode(null);
+    },
+    [effectiveZoom],
+  );
+
+  const zoomIn = useCallback(() => zoomByFactor(1.25), [zoomByFactor]);
+  const zoomOut = useCallback(() => zoomByFactor(1 / 1.25), [zoomByFactor]);
+
+  const rotateClockwise = useCallback(() => {
+    setRotationDegrees((current) => (current + 90) % 360);
+  }, []);
+
+  // 더블클릭: 맞춤 상태면 실제 픽셀(100%)로, 아니면 전체 맞춤으로 되돌립니다.
+  const toggleActualSize = useCallback(() => {
+    if (fitMode) {
+      setZoom(1);
+      setFitMode(null);
+      setOffset({ x: 0, y: 0 });
+    } else {
+      applyFitMode("all");
+    }
+  }, [applyFitMode, fitMode]);
+
+  const showToastMessage = useCallback((text: string) => {
+    // 연달아 눌러도 토스트 타이머가 새로 시작되도록 nonce를 함께 저장합니다.
+    setToast({ text, nonce: Date.now() });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const copyCurrentImage = useCallback(async () => {
+    if (!image) return;
+    try {
+      await invoke("copy_image_to_clipboard", { path: image.path });
+      showToastMessage("복사 되었습니다");
+    } catch {
+      showToastMessage("복사에 실패했습니다");
+    }
+  }, [image, showToastMessage]);
+
+  const openDeleteConfirm = useCallback(() => setIsDeleteConfirmOpen(true), []);
+  const cancelDelete = useCallback(() => setIsDeleteConfirmOpen(false), []);
+
+  const confirmDelete = useCallback(async () => {
+    if (!image) return;
+    try {
+      await invoke("trash_image", { path: image.path });
+      setIsDeleteConfirmOpen(false);
+      onDeleted(image.path);
+    } catch {
+      setIsDeleteConfirmOpen(false);
+      showToastMessage("삭제에 실패했습니다");
+    }
+  }, [image, onDeleted, showToastMessage]);
+
+  useViewerKeyboard({
+    isDeleteConfirmOpen,
+    onClose,
+    onPreviousImage: showPreviousImage,
+    onNextImage: showNextImage,
+    onZoomIn: zoomIn,
+    onZoomOut: zoomOut,
+    onApplyFitMode: applyFitMode,
+    onRotateClockwise: rotateClockwise,
+    onCopyCurrentImage: copyCurrentImage,
+    onRequestDelete: openDeleteConfirm,
+    onCancelDelete: cancelDelete,
+    onConfirmDelete: confirmDelete,
+  });
+
+  useViewerWheel({
+    stageRef,
+    stageSize,
+    offset,
+    maxPanX: maxPan.x,
+    maxPanY: maxPan.y,
+    onMoveImage: setOffset,
+    onPreviousImage: showPreviousImage,
+    onNextImage: showNextImage,
+  });
+
+  if (!image) return null;
+
+  function handleImageLoad(event: SyntheticEvent<HTMLImageElement>) {
+    // 스캔 단계에서 크기를 못 읽은 형식(SVG 등)은 여기서 실제 크기를 구합니다.
+    const { naturalWidth, naturalHeight } = event.currentTarget;
+    if (naturalWidth <= 0 || naturalHeight <= 0) return;
+    setNaturalSize((previousSize) =>
+      previousSize?.width === naturalWidth && previousSize?.height === naturalHeight
+        ? previousSize
+        : { width: naturalWidth, height: naturalHeight },
+    );
+  }
+
+  function handleImagePointerDown(event: ReactPointerEvent<HTMLImageElement>) {
+    // 전체 맞춤 상태에서는 움직일 수 있는 여유가 없습니다.
+    if (fitMode === "all") return;
+    panDragStart.current = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      offsetX: offset.x,
+      offsetY: offset.y,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function handleImagePointerMove(event: ReactPointerEvent<HTMLImageElement>) {
+    const dragStart = panDragStart.current;
+    if (!dragStart) return;
+    setOffset({
+      x: dragStart.offsetX + (event.clientX - dragStart.pointerX),
+      y: dragStart.offsetY + (event.clientY - dragStart.pointerY),
+    });
+  }
+
+  function finishImageDrag() {
+    panDragStart.current = null;
+  }
+
+  return (
+    <div className="viewer">
+      <ViewerToolbar
+        fileName={image.name}
+        currentIndex={index}
+        totalCount={images.length}
+        zoomLabel={zoomLabel}
+        fitMode={fitMode}
+        onZoomIn={zoomIn}
+        onZoomOut={zoomOut}
+        onApplyFitMode={applyFitMode}
+        onRotateClockwise={rotateClockwise}
+        onClose={onClose}
+      />
+
+      <div className="viewer-stage" ref={stageRef}>
+        <button
+          type="button"
+          className="nav-arrow left"
+          onClick={showPreviousImage}
+          aria-label="이전 이미지"
+        >
+          ‹
+        </button>
+        <img
+          className="viewer-img"
+          src={convertFileSrc(image.path)}
+          alt={image.name}
+          draggable={false}
+          style={{
+            width: naturalSize?.width,
+            height: naturalSize?.height,
+            transform: `translate(${offset.x}px, ${offset.y}px) scale(${effectiveZoom}) rotate(${rotationDegrees}deg)`,
+            cursor: fitMode === "all" ? "default" : "grab",
+          }}
+          onLoad={handleImageLoad}
+          onDoubleClick={toggleActualSize}
+          onPointerDown={handleImagePointerDown}
+          onPointerMove={handleImagePointerMove}
+          onPointerUp={finishImageDrag}
+          onPointerCancel={finishImageDrag}
+        />
+        <button
+          type="button"
+          className="nav-arrow right"
+          onClick={showNextImage}
+          aria-label="다음 이미지"
+        >
+          ›
+        </button>
+      </div>
+
+      <ViewerInfo image={image} />
+
+      <CenterToast text={toast?.text ?? null} />
+
+      <DeleteConfirmModal
+        isOpen={isDeleteConfirmOpen}
+        fileName={image.name}
+        onCancel={cancelDelete}
+        onConfirm={confirmDelete}
+      />
+    </div>
+  );
+}
