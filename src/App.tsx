@@ -1,5 +1,7 @@
+import { useCallback, useEffect, useState } from "react";
 import ThumbnailGrid from "./components/ThumbnailGrid";
 import Viewer from "./components/Viewer";
+import CenterToast from "./components/CenterToast";
 import { useImageFolder } from "./hooks/useImageFolder";
 import { useDragAndDropPaths } from "./hooks/useDragAndDropPaths";
 import "./App.css";
@@ -26,18 +28,37 @@ export default function App() {
     removeImage,
   } = useImageFolder();
 
+  // 토스트는 App에서 관리합니다. 이미지를 넘길 때 뷰어가 새로 마운트돼도
+  // "첫 번째/마지막 이미지 입니다" 같은 알림이 사라지지 않기 위함입니다.
+  const [toast, setToast] = useState<{ text: string; nonce: number } | null>(null);
+
+  const showToastMessage = useCallback((text: string) => {
+    // 연달아 눌러도 토스트 타이머가 새로 시작되도록 nonce를 함께 저장합니다.
+    setToast({ text, nonce: Date.now() });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
   useDragAndDropPaths(openDroppedPath);
 
   if (selectedImage && selectedIndex !== null) {
     return (
-      <Viewer
-        key={selectedImage.path}
-        images={images}
-        index={selectedIndex}
-        onClose={closeViewer}
-        onNavigate={setSelectedIndex}
-        onDeleted={removeImage}
-      />
+      <>
+        <Viewer
+          key={selectedImage.path}
+          images={images}
+          index={selectedIndex}
+          onClose={closeViewer}
+          onNavigate={setSelectedIndex}
+          onDeleted={removeImage}
+          showToastMessage={showToastMessage}
+        />
+        <CenterToast text={toast?.text ?? null} />
+      </>
     );
   }
 
@@ -90,6 +111,8 @@ export default function App() {
           </div>
         )}
       </main>
+
+      <CenterToast text={toast?.text ?? null} />
     </div>
   );
 }

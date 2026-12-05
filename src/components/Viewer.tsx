@@ -30,7 +30,6 @@ import {
 } from "../lib/viewerSettings";
 import ViewerToolbar from "./ViewerToolbar";
 import ViewerInfo from "./ViewerInfo";
-import CenterToast from "./CenterToast";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 
 /** 벡터를 주어진 각도(도)로 회전합니다. 커서 줌 계산에 사용합니다. */
@@ -62,9 +61,17 @@ interface ViewerProps {
   onClose: () => void;
   onNavigate: (index: number) => void;
   onDeleted: (path: string) => void;
+  showToastMessage: (text: string) => void;
 }
 
-export default function Viewer({ images, index, onClose, onNavigate, onDeleted }: ViewerProps) {
+export default function Viewer({
+  images,
+  index,
+  onClose,
+  onNavigate,
+  onDeleted,
+  showToastMessage,
+}: ViewerProps) {
   const image = images[index];
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -83,12 +90,6 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
   const [zoom, setZoom] = useState(1);
   const [rotationDegrees, setRotationDegrees] = useState(0);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [toast, setToast] = useState<{ text: string; nonce: number } | null>(null);
-
-  const showToastMessage = useCallback((text: string) => {
-    // 연달아 눌러도 토스트 타이머가 새로 시작되도록 nonce를 함께 저장합니다.
-    setToast({ text, nonce: Date.now() });
-  }, []);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [hideTopBar, setHideTopBar] = useState<boolean>(() => loadHideTopBar());
   const [isTopBarHovered, setIsTopBarHovered] = useState(false);
@@ -119,18 +120,23 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
   const maxPan = computeMaxPan(stageSize, naturalSize, rotationDegrees, effectiveZoom);
   const zoomLabel = fitMode ? FIT_LABEL[fitMode] : `${Math.round(effectiveZoom * 100)}%`;
 
-  // 이전/다음 이미지: 첫 장과 마지막 장에서는 넘어가지 않고 토스트만 띄웁니다.
+  // 이전/다음 이미지: 끝에서는 순환(wrap)해서 반대쪽 끝으로 넘어갑니다.
+  // 순환해서 첫/마지막 이미지에 닿으면 그 사실을 토스트로 알립니다.
   const showPreviousImage = useCallback(() => {
+    if (images.length === 0) return;
     if (index <= 0) {
-      showToastMessage("첫 번째 이미지 입니다");
+      showToastMessage("마지막 이미지 입니다");
+      onNavigate(images.length - 1);
       return;
     }
     onNavigate(index - 1);
-  }, [index, onNavigate, showToastMessage]);
+  }, [images.length, index, onNavigate, showToastMessage]);
 
   const showNextImage = useCallback(() => {
+    if (images.length === 0) return;
     if (index >= images.length - 1) {
-      showToastMessage("마지막 이미지 입니다");
+      showToastMessage("첫 번째 이미지 입니다");
+      onNavigate(0);
       return;
     }
     onNavigate(index + 1);
@@ -252,12 +258,6 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
       applyFitMode(loadLastFitMode());
     }
   }, [applyFitMode, clearVerticalEdgeHold, fitMode]);
-
-  useEffect(() => {
-    if (!toast) return undefined;
-    const timer = window.setTimeout(() => setToast(null), 1600);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const copyCurrentImage = useCallback(async () => {
     if (!image) return;
@@ -431,8 +431,6 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
       </div>
 
       {showInfoBar && <ViewerInfo image={image} />}
-
-      <CenterToast text={toast?.text ?? null} />
 
       <DeleteConfirmModal
         isOpen={isDeleteConfirmOpen}
