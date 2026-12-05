@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { invoke } from "@tauri-apps/api/core";
 import ThumbnailGrid from "./components/ThumbnailGrid";
 import Viewer from "./components/Viewer";
 import CenterToast from "./components/CenterToast";
@@ -70,7 +70,7 @@ export default function App() {
       return;
     }
     try {
-      await openUrl("ms-settings:defaultapps");
+      await invoke("open_default_apps_settings");
     } catch {
       showToastMessage("Windows 기본 앱 설정에서 Sanda View를 선택해 주세요");
     }

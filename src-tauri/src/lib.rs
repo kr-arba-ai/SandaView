@@ -27,7 +27,8 @@ pub fn run() {
             trash::trash_image,
             watcher::set_watched_folder,
             open_file::take_pending_open_file,
-            file_association::get_extension_association_status
+            file_association::get_extension_association_status,
+            file_association::open_default_apps_settings
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application");

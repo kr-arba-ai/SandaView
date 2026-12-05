@@ -169,6 +169,17 @@
   거기서 Sanda View를 기본값으로 고르면 연결됨. 창에서 돌아오면 상태를 다시 확인함.
 - 앱이 몰래 기본값을 바꾸는 것은 Windows 정책상 불가능하므로 설정 창으로 안내함.
 
+### 기본 앱 설정 열기 수정 / Windows 10·11 분기
+
+- 설정 창이 안 뜨던 원인: 개발 모드가 아니라 opener 플러그인 기본 허용 목록에
+  `ms-settings:`가 없어 차단된 것. Rust에서 `explorer.exe`로 고정 주소를
+  직접 열도록 변경해 개발 모드에서도 설정 창이 뜸.
+- Windows 10/11 분기:
+  - Windows 10: `ms-settings:defaultapps` 기본 목록을 엶.
+  - Windows 11: 설치 등록(`RegisteredApplications`)이 확인되면
+    `registeredAppUser/Machine=Sanda View` 쿼리로 앱 전용 기본 앱 페이지를 엶.
+  - 개발 실행처럼 등록되지 않은 경우: 두 버전 모두 기본 목록을 엶.
+
 ### 검증
 
 - `npm run build` 통과 (39개 모듈).

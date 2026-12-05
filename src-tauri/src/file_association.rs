@@ -106,3 +106,73 @@ pub fn get_extension_association_status() -> ExtensionAssociationStatus {
         total_extensions: crate::scanner::IMAGE_EXTENSIONS.len(),
     }
 }
+
+#[cfg(windows)]
+fn windows_build_number() -> u32 {
+    read_string_value(
+        HKEY_LOCAL_MACHINE,
+        r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
+        "CurrentBuildNumber",
+    )
+    .and_then(|value| value.parse::<u32>().ok())
+    .unwrap_or(0)
+}
+
+/// Sanda View가 사용자별/머신별 등록 앱으로 남아 있는지 확인합니다.
+#[cfg(windows)]
+fn registered_app_query_parameter() -> Option<&'static str> {
+    if read_string_value(HKEY_CURRENT_USER, r"Software\RegisteredApplications", "Sanda View")
+        .is_some()
+    {
+        Some("registeredAppUser")
+    } else if read_string_value(
+        HKEY_LOCAL_MACHINE,
+        r"Software\RegisteredApplications",
+        "Sanda View",
+    )
+    .is_some()
+    {
+        Some("registeredAppMachine")
+    } else {
+        None
+    }
+}
+
+/// Windows 버전에 맞는 기본 앱 설정 주소를 만듭니다.
+///
+/// - Windows 10: 기본 앱 목록을 엽니다.
+/// - Windows 11: 설치 등록된 앱이면 Sanda View 전용 기본 앱 페이지를 엽니다.
+///   (앱 전용 쿼리는 Windows 11에서 도입된 동작이라 Win10에서는 쓰지 않습니다.)
+/// - 개발 실행처럼 등록되지 않은 경우: 두 버전 모두 기본 목록을 엽니다.
+#[cfg(windows)]
+fn default_apps_settings_uri() -> String {
+    const WINDOWS_11_FIRST_BUILD: u32 = 22000;
+
+    if windows_build_number() >= WINDOWS_11_FIRST_BUILD {
+        if let Some(query_parameter) = registered_app_query_parameter() {
+            return format!("ms-settings:defaultapps?{query_parameter}=Sanda%20View");
+        }
+    }
+
+    "ms-settings:defaultapps".to_string()
+}
+
+/// Windows 기본 앱 설정 창을 엽니다.
+///
+/// opener 플러그인의 기본 허용 목록에는 `ms-settings:`가 없어 차단되므로,
+/// 고정된 설정 주소만 `explorer.exe`로 직접 엽니다.
+#[tauri::command]
+pub fn open_default_apps_settings() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(default_apps_settings_uri())
+            .spawn()
+            .map_err(|err| format!("기본 앱 설정을 열 수 없습니다: {err}"))?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        Err("Windows 전용 기능입니다.".to_string())
+    }
+}
