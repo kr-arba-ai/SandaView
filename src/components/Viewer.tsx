@@ -295,6 +295,15 @@ export default function Viewer({
     [clearVerticalEdgeHold],
   );
 
+  // 숫자 키(1/2/3)로 맞춤을 바꿀 때는 모드 이름을 토스트로 알려줍니다.
+  const applyFitModeFromKeyboard = useCallback(
+    (nextFitMode: FitMode) => {
+      applyFitMode(nextFitMode);
+      showToastMessage(FIT_LABEL[nextFitMode]);
+    },
+    [applyFitMode, showToastMessage],
+  );
+
   const zoomByFactor = useCallback(
     (factor: number) => {
       clearVerticalEdgeHold();
@@ -374,7 +383,7 @@ export default function Viewer({
     onLastImage: showLastImage,
     onZoomIn: zoomIn,
     onZoomOut: zoomOut,
-    onApplyFitMode: applyFitMode,
+    onApplyFitMode: applyFitModeFromKeyboard,
     onRotateClockwise: rotateClockwise,
     onCopyCurrentImage: copyCurrentImage,
     onRequestDelete: openDeleteConfirm,
