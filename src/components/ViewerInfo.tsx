@@ -17,8 +17,9 @@ export default function ViewerInfo({ image }: { image: ImageInfo }) {
         {image.extension.toUpperCase()}
       </span>
       <span className="viewer-hint">
-        ←/→ 또는 휠 이동 · +/− 줌 · 1 가로맞춤 · 2 세로맞춤 · 3 전체맞춤 · R 회전 ·
-        Ctrl+C 복사 · Del 휴지통 · 더블클릭 맞춤/100% · Esc 목록
+        ←/→ 또는 휠 이동 · +/− 줌 · Ctrl+휠 커서 줌 · 1 가로맞춤 · 2 세로맞춤 · 3
+        전체맞춤 · R 회전 · 휠버튼 클릭 다음 장 · Ctrl+C 복사 · Del 휴지통 · 더블클릭
+        맞춤/100% · Esc 목록
       </span>
     </footer>
   );

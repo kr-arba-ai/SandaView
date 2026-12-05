@@ -17,13 +17,21 @@ import {
   type Size,
 } from "../lib/viewerMath";
 import { useStageSize } from "../hooks/useStageSize";
-import { loadLastFitMode, saveLastFitMode } from "../lib/viewerSettings";
 import { useViewerKeyboard } from "../hooks/useViewerKeyboard";
 import { useViewerWheel } from "../hooks/useViewerWheel";
+import { loadLastFitMode, saveLastFitMode } from "../lib/viewerSettings";
 import ViewerToolbar from "./ViewerToolbar";
 import ViewerInfo from "./ViewerInfo";
 import CenterToast from "./CenterToast";
 import DeleteConfirmModal from "./DeleteConfirmModal";
+
+/** 벡터를 주어진 각도(도)로 회전합니다. 커서 줌 계산에 사용합니다. */
+function rotateVector(x: number, y: number, degrees: number): { x: number; y: number } {
+  const radians = (degrees * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  return { x: x * cos - y * sin, y: x * sin + y * cos };
+}
 
 /**
  * 이미지 뷰어 화면입니다.
@@ -31,6 +39,11 @@ import DeleteConfirmModal from "./DeleteConfirmModal";
  * 상태(줌/회전/팬/맞춤)와 행동(복사/삭제)만 여기서 관리하고,
  * 크기 계산은 viewerMath, 키보드/휠 처리는 훅,
  * 화면 조각은 하위 컴포넌트에 맡깁니다.
+ *
+ * 팬 규칙:
+ * - 왼쪽 버튼 드래그: 세로 방향만 팬합니다.
+ * - 휠 버튼(가운데 버튼) 드래그: 가로/세로 모두 팬합니다.
+ * - 휠 버튼 클릭(거의 움직이지 않고 놓기): 다음 이미지로 넘어갑니다.
  */
 interface ViewerProps {
   images: ImageInfo[];
@@ -43,12 +56,15 @@ interface ViewerProps {
 export default function Viewer({ images, index, onClose, onNavigate, onDeleted }: ViewerProps) {
   const image = images[index];
   const stageRef = useRef<HTMLDivElement>(null);
+
   const panDragStart = useRef<{
+    button: number;
     pointerX: number;
     pointerY: number;
     offsetX: number;
     offsetY: number;
   } | null>(null);
+  const middleButtonPressStart = useRef<{ pointerX: number; pointerY: number } | null>(null);
 
   const stageSize = useStageSize(stageRef);
 
@@ -61,6 +77,7 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
 
   // 다른 이미지로 넘어가면 줌/회전/팬 상태를 기본값으로 되돌립니다.
+  // 맞춤 모드는 마지막으로 선택한 모드를 불러와 적용합니다.
   const currentImagePath = image?.path;
   useEffect(() => {
     const currentImage =
@@ -92,18 +109,86 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
     onNavigate((index + 1) % images.length);
   }, [images.length, index, onNavigate]);
 
-  const applyFitMode = useCallback((nextFitMode: FitMode) => {
-    setFitMode(nextFitMode);
-    saveLastFitMode(nextFitMode);
-    setOffset({ x: 0, y: 0 });
-  }, []);
+  /**
+   * 커서 위치를 기준으로 확대/축소합니다.
+   * 커서 아래에 있던 이미지 지점이 줌이 바뀌어도 같은 위치에 머무르게 합니다.
+   * 맞춤 모드는 해제됩니다.
+   */
+  const zoomAtPointer = useCallback(
+    (factor: number, clientX: number, clientY: number) => {
+      const stageElement = stageRef.current;
+      if (!stageElement || !naturalSize) {
+        setZoom(clampZoom(effectiveZoom * factor));
+        setFitMode(null);
+        return;
+      }
+
+      const stageRect = stageElement.getBoundingClientRect();
+      const pointerFromStageCenter = {
+        x: clientX - (stageRect.left + stageRect.width / 2),
+        y: clientY - (stageRect.top + stageRect.height / 2),
+      };
+      const pointerFromImageCenter = {
+        x: pointerFromStageCenter.x - offset.x,
+        y: pointerFromStageCenter.y - offset.y,
+      };
+
+      // 화면 좌표 → 회전 전 이미지 좌표 → 현재 배율로 나눠 원본 위치를 구합니다.
+      const imageLocalPoint = rotateVector(
+        pointerFromImageCenter.x,
+        pointerFromImageCenter.y,
+        -rotationDegrees,
+      );
+      const originalPoint = {
+        x: imageLocalPoint.x / effectiveZoom,
+        y: imageLocalPoint.y / effectiveZoom,
+      };
+
+      const nextZoom = clampZoom(effectiveZoom * factor);
+      const rotatedNextPoint = rotateVector(
+        originalPoint.x * nextZoom,
+        originalPoint.y * nextZoom,
+        rotationDegrees,
+      );
+
+      setZoom(nextZoom);
+      setFitMode(null);
+      setOffset({
+        x: pointerFromStageCenter.x - rotatedNextPoint.x,
+        y: pointerFromStageCenter.y - rotatedNextPoint.y,
+      });
+    },
+    [effectiveZoom, naturalSize, offset, rotationDegrees],
+  );
+
+  const { verticalEdgePull, clearVerticalEdgeHold } = useViewerWheel({
+    stageRef,
+    stageSize,
+    offset,
+    maxPanY: maxPan.y,
+    onMoveImage: setOffset,
+    onZoomAtPointer: zoomAtPointer,
+    onPreviousImage: showPreviousImage,
+    onNextImage: showNextImage,
+  });
+
+  const applyFitMode = useCallback(
+    (nextFitMode: FitMode) => {
+      clearVerticalEdgeHold();
+      setFitMode(nextFitMode);
+      saveLastFitMode(nextFitMode);
+      setOffset({ x: 0, y: 0 });
+    },
+    [clearVerticalEdgeHold],
+  );
 
   const zoomByFactor = useCallback(
     (factor: number) => {
+      clearVerticalEdgeHold();
       setZoom(clampZoom(effectiveZoom * factor));
       setFitMode(null);
     },
-    [effectiveZoom],
+    [clearVerticalEdgeHold, effectiveZoom],
   );
 
   const zoomIn = useCallback(() => zoomByFactor(1.25), [zoomByFactor]);
@@ -116,13 +201,14 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
   // 더블클릭: 맞춤 상태면 실제 픽셀(100%)로, 아니면 마지막 맞춤 모드로 되돌립니다.
   const toggleActualSize = useCallback(() => {
     if (fitMode) {
+      clearVerticalEdgeHold();
       setZoom(1);
       setFitMode(null);
       setOffset({ x: 0, y: 0 });
     } else {
       applyFitMode(loadLastFitMode());
     }
-  }, [applyFitMode, fitMode]);
+  }, [applyFitMode, clearVerticalEdgeHold, fitMode]);
 
   const showToastMessage = useCallback((text: string) => {
     // 연달아 눌러도 토스트 타이머가 새로 시작되도록 nonce를 함께 저장합니다.
@@ -175,17 +261,6 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
     onConfirmDelete: confirmDelete,
   });
 
-  useViewerWheel({
-    stageRef,
-    stageSize,
-    offset,
-    maxPanX: maxPan.x,
-    maxPanY: maxPan.y,
-    onMoveImage: setOffset,
-    onPreviousImage: showPreviousImage,
-    onNextImage: showNextImage,
-  });
-
   if (!image) return null;
 
   function handleImageLoad(event: SyntheticEvent<HTMLImageElement>) {
@@ -200,9 +275,34 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
   }
 
   function handleImagePointerDown(event: ReactPointerEvent<HTMLImageElement>) {
+    if (event.button === 1) {
+      // 휠 버튼(가운데 버튼): 가로/세로 모두 팬합니다.
+      // 거의 움직이지 않고 놓으면 다음 이미지로 넘어가는 클릭으로 봅니다.
+      event.preventDefault();
+      clearVerticalEdgeHold();
+      panDragStart.current = {
+        button: 1,
+        pointerX: event.clientX,
+        pointerY: event.clientY,
+        offsetX: offset.x,
+        offsetY: offset.y,
+      };
+      middleButtonPressStart.current = { pointerX: event.clientX, pointerY: event.clientY };
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // 포인터 캡처가 실패해도 드래그는 계속됩니다.
+      }
+      return;
+    }
+
+    if (event.button !== 0) return;
     // 전체 맞춤 상태에서는 움직일 수 있는 여유가 없습니다.
     if (fitMode === "all") return;
+
+    clearVerticalEdgeHold();
     panDragStart.current = {
+      button: 0,
       pointerX: event.clientX,
       pointerY: event.clientY,
       offsetX: offset.x,
@@ -214,14 +314,35 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
   function handleImagePointerMove(event: ReactPointerEvent<HTMLImageElement>) {
     const dragStart = panDragStart.current;
     if (!dragStart) return;
-    setOffset({
-      x: dragStart.offsetX + (event.clientX - dragStart.pointerX),
-      y: dragStart.offsetY + (event.clientY - dragStart.pointerY),
-    });
+
+    const movedX = event.clientX - dragStart.pointerX;
+    const movedY = event.clientY - dragStart.pointerY;
+
+    setOffset((previousOffset) => ({
+      // 왼쪽 버튼 드래그는 세로만, 휠 버튼 드래그는 가로/세로 모두 이동합니다.
+      x: dragStart.button === 1 ? dragStart.offsetX + movedX : previousOffset.x,
+      y: dragStart.offsetY + movedY,
+    }));
+  }
+
+  function handleImagePointerUp(event: ReactPointerEvent<HTMLImageElement>) {
+    const pressStart = middleButtonPressStart.current;
+    panDragStart.current = null;
+    middleButtonPressStart.current = null;
+
+    if (event.button !== 1 || !pressStart) return;
+
+    const movedDistance = Math.hypot(
+      event.clientX - pressStart.pointerX,
+      event.clientY - pressStart.pointerY,
+    );
+    // 끌지 않고 클릭한 경우만 다음 이미지로 넘어갑니다.
+    if (movedDistance < 6) showNextImage();
   }
 
   function finishImageDrag() {
     panDragStart.current = null;
+    middleButtonPressStart.current = null;
   }
 
   return (
@@ -248,14 +369,14 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
           style={{
             width: naturalSize?.width,
             height: naturalSize?.height,
-            transform: `translate(${offset.x}px, ${offset.y}px) scale(${effectiveZoom}) rotate(${rotationDegrees}deg)`,
+            transform: `translate(${offset.x}px, ${offset.y + verticalEdgePull}px) scale(${effectiveZoom}) rotate(${rotationDegrees}deg)`,
             cursor: fitMode === "all" ? "default" : "grab",
           }}
           onLoad={handleImageLoad}
           onDoubleClick={toggleActualSize}
           onPointerDown={handleImagePointerDown}
           onPointerMove={handleImagePointerMove}
-          onPointerUp={finishImageDrag}
+          onPointerUp={handleImagePointerUp}
           onPointerCancel={finishImageDrag}
         />
       </div>
