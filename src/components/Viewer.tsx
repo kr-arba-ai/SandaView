@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -131,6 +132,14 @@ export default function Viewer({
   const effectiveZoom = fitMode ? (fitScale ?? 1) : zoom;
   const maxPan = computeMaxPan(stageSize, naturalSize, rotationDegrees, effectiveZoom);
   const zoomLabel = fitMode ? FIT_LABEL[fitMode] : `${Math.round(effectiveZoom * 100)}%`;
+
+  // 축소해서 이미지가 스테이지에 완전히 들어가면(빈 공간이 생기면) 바로 가운데로 맞춥니다.
+  // 클릭해서 맞추기를 다시 누르지 않아도 됩니다.
+  useLayoutEffect(() => {
+    if (maxPan.x <= 0.5 && maxPan.y <= 0.5 && (offset.x !== 0 || offset.y !== 0)) {
+      setOffset({ x: 0, y: 0 });
+    }
+  }, [maxPan.x, maxPan.y, offset.x, offset.y]);
 
   // 이전/다음 이미지: 끝에서는 순환(wrap)해서 반대쪽 끝으로 넘어갑니다.
   // 순환해서 첫/마지막 이미지에 닿으면 그 사실을 토스트로 알립니다.
