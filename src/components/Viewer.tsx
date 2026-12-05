@@ -20,7 +20,14 @@ import {
 import { useStageSize } from "../hooks/useStageSize";
 import { useViewerKeyboard } from "../hooks/useViewerKeyboard";
 import { useViewerWheel } from "../hooks/useViewerWheel";
-import { loadHideTopBar, loadLastFitMode, saveHideTopBar, saveLastFitMode } from "../lib/viewerSettings";
+import {
+  loadHideTopBar,
+  loadLastFitMode,
+  loadShowInfoBar,
+  saveHideTopBar,
+  saveLastFitMode,
+  saveShowInfoBar,
+} from "../lib/viewerSettings";
 import ViewerToolbar from "./ViewerToolbar";
 import ViewerInfo from "./ViewerInfo";
 import CenterToast from "./CenterToast";
@@ -80,6 +87,7 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [hideTopBar, setHideTopBar] = useState<boolean>(() => loadHideTopBar());
   const [isTopBarHovered, setIsTopBarHovered] = useState(false);
+  const [showInfoBar, setShowInfoBar] = useState<boolean>(() => loadShowInfoBar());
 
   // 다른 이미지로 넘어가면 줌/회전/팬 상태를 기본값으로 되돌립니다.
   // 맞춤 모드는 마지막으로 선택한 모드를 불러와 적용합니다.
@@ -257,6 +265,12 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
     if (!shouldHide) setIsTopBarHovered(false);
   }, []);
 
+  const toggleInfoBar = useCallback(() => {
+    const nextShouldShow = !showInfoBar;
+    setShowInfoBar(nextShouldShow);
+    saveShowInfoBar(nextShouldShow);
+  }, [showInfoBar]);
+
   useViewerKeyboard({
     isDeleteConfirmOpen,
     onClose,
@@ -270,6 +284,7 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
     onRequestDelete: openDeleteConfirm,
     onCancelDelete: cancelDelete,
     onConfirmDelete: confirmDelete,
+    onToggleInfoBar: toggleInfoBar,
   });
 
   if (!image) return null;
@@ -388,7 +403,7 @@ export default function Viewer({ images, index, onClose, onNavigate, onDeleted }
         />
       </div>
 
-      <ViewerInfo image={image} />
+      {showInfoBar && <ViewerInfo image={image} />}
 
       <CenterToast text={toast?.text ?? null} />
 

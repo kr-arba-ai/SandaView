@@ -12,6 +12,7 @@ import type { FitMode } from "../lib/viewerMath";
  * - + / - : 확대/축소
  * - 1 / 2 / 3 : 가로 맞춤 / 세로 맞춤 / 전체 맞춤
  * - R: 시계 방향으로 90도 회전
+ * - Tab: 하단 정보바 켜기/끄기
  * - Esc: 목록으로 돌아가기
  */
 interface UseViewerKeyboardOptions {
@@ -27,6 +28,7 @@ interface UseViewerKeyboardOptions {
   onRequestDelete: () => void;
   onCancelDelete: () => void;
   onConfirmDelete: () => void;
+  onToggleInfoBar: () => void;
 }
 
 export function useViewerKeyboard({
@@ -42,6 +44,7 @@ export function useViewerKeyboard({
   onRequestDelete,
   onCancelDelete,
   onConfirmDelete,
+  onToggleInfoBar,
 }: UseViewerKeyboardOptions): void {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -60,6 +63,10 @@ export function useViewerKeyboard({
       } else if (event.key === "Delete") {
         event.preventDefault();
         onRequestDelete();
+      } else if (event.key === "Tab" && !event.repeat) {
+        // Tab을 길게 누르고 있어도 한 번만 토글되도록 repeat 이벤트는 무시합니다.
+        event.preventDefault();
+        onToggleInfoBar();
       } else if (event.key === "Escape") {
         onClose();
       } else if (event.key === "ArrowLeft") {
@@ -96,5 +103,6 @@ export function useViewerKeyboard({
     onRequestDelete,
     onCancelDelete,
     onConfirmDelete,
+    onToggleInfoBar,
   ]);
 }
