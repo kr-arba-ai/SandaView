@@ -57,7 +57,7 @@ function clampPanValue(value: number, maxPan: number): number {
  * 화면 조각은 하위 컴포넌트에 맡깁니다.
  *
  * 팬 규칙:
- * - 왼쪽 버튼 드래그: 세로 방향만 팬합니다.
+ * - 왼쪽 버튼 드래그: 가로/세로 모두 팬합니다. (이미지 경계까지만)
  * - 휠 버튼(가운데 버튼)을 한 번 클릭하면 기본 이동 모드가 켜지고,
  *   버튼을 계속 누르지 않아도 마우스를 움직이면 이미지가 따라 이동합니다.
  *   다시 클릭하거나 Esc를 누르면 이동 모드가 꺼집니다.
@@ -256,7 +256,10 @@ export default function Viewer({
       });
     }
 
-    function handlePointerDown() {
+    function handlePointerDown(event: PointerEvent) {
+      // 가운데 버튼 클릭은 스테이지 핸들러가 토글을 담당합니다.
+      // 활성화한 바로 그 클릭에 꺼지지 않도록 여기서 무시합니다.
+      if (event.button === 1) return;
       setMiddleMove(null);
     }
 
@@ -393,28 +396,27 @@ export default function Viewer({
     );
   }
 
-  function handleImagePointerDown(event: ReactPointerEvent<HTMLImageElement>) {
-    if (event.button === 1) {
-      // 휠 버튼(가운데 버튼) 클릭: 기본 이동 모드를 켜거나 끕니다.
-      // 켜진 뒤에는 버튼을 누르지 않아도 마우스 이동에 따라 이미지가 움직입니다.
-      event.preventDefault();
-      clearVerticalEdgeHold();
-      if (middleMove) {
-        setMiddleMove(null);
-        return;
-      }
-      const stageRect = stageRef.current?.getBoundingClientRect();
-      setMiddleMove({
-        pointerX: event.clientX,
-        pointerY: event.clientY,
-        stageX: event.clientX - (stageRect?.left ?? 0),
-        stageY: event.clientY - (stageRect?.top ?? 0),
-        offsetX: offset.x,
-        offsetY: offset.y,
-      });
+  // 스테이지(이미지 포함)에서의 가운데 버튼 클릭으로 이동 모드를 켜고 끕니다.
+  function handleStagePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    clearVerticalEdgeHold();
+    if (middleMove) {
+      setMiddleMove(null);
       return;
     }
+    const stageRect = stageRef.current?.getBoundingClientRect();
+    setMiddleMove({
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      stageX: event.clientX - (stageRect?.left ?? 0),
+      stageY: event.clientY - (stageRect?.top ?? 0),
+      offsetX: offset.x,
+      offsetY: offset.y,
+    });
+  }
 
+  function handleImagePointerDown(event: ReactPointerEvent<HTMLImageElement>) {
     if (event.button !== 0) return;
 
     // 이동 모드가 켜져 있을 때의 클릭은 모드 끄기만 하고 드래그를 시작하지 않습니다.
@@ -440,13 +442,15 @@ export default function Viewer({
     const dragStart = panDragStart.current;
     if (!dragStart) return;
 
+    const movedX = event.clientX - dragStart.pointerX;
     const movedY = event.clientY - dragStart.pointerY;
 
-    setOffset((previousOffset) => ({
-      // 왼쪽 버튼 드래그는 세로만 이동하며, 이미지 경계를 넘어가지 않습니다.
-      x: previousOffset.x,
+    setOffset({
+      // 왼쪽 버튼 드래그는 확대된 이미지를 가로/세로 모두 이동하며,
+      // 이미지 경계를 넘어가지 않습니다.
+      x: clampPanValue(dragStart.offsetX + movedX, maxPan.x),
       y: clampPanValue(dragStart.offsetY + movedY, maxPan.y),
-    }));
+    });
   }
 
   function finishImageDrag() {
@@ -486,7 +490,7 @@ export default function Viewer({
         onExtensionAssociationClick={onExtensionAssociationClick}
       />
 
-      <div className="viewer-stage" ref={stageRef}>
+      <div className="viewer-stage" ref={stageRef} onPointerDown={handleStagePointerDown}>
         <img
           className="viewer-img"
           src={convertFileSrc(image.path)}
