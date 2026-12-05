@@ -27,6 +27,8 @@ pub fn run() {
         .manage(watcher::FolderWatcher(std::sync::Mutex::new(None)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        // 창 위치/크기/최대화 상태를 저장해 재실행 때 복원합니다.
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .invoke_handler(tauri::generate_handler![
             commands::scan_images,
             commands::get_thumbnail,
