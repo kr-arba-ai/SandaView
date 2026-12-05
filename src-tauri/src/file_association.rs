@@ -11,6 +11,8 @@ use serde::Serialize;
 
 #[cfg(windows)]
 use winreg::{enums::*, HKEY, RegKey};
+#[cfg(windows)]
+use winreg::types::FromRegValue;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -108,49 +110,109 @@ pub fn get_extension_association_status() -> ExtensionAssociationStatus {
 }
 
 #[cfg(windows)]
-fn windows_build_number() -> u32 {
-    read_string_value(
-        HKEY_LOCAL_MACHINE,
-        r"SOFTWARE\Microsoft\Windows NT\CurrentVersion",
-        "CurrentBuildNumber",
-    )
-    .and_then(|value| value.parse::<u32>().ok())
-    .unwrap_or(0)
+fn read_u32_value(root: HKEY, subkey_path: &str, value_name: &str) -> Option<u32> {
+    let key = RegKey::predef(root)
+        .open_subkey_with_flags(subkey_path, KEY_READ)
+        .ok()?;
+    key.get_value::<u32, _>(value_name).ok()
 }
 
-/// Sanda View가 사용자별/머신별 등록 앱으로 남아 있는지 확인합니다.
+/// (빌드 번호, 누적 업데이트 리비전)을 돌려줍니다. 예: Windows 11 22H2는 (22621, ...)
 #[cfg(windows)]
-fn registered_app_query_parameter() -> Option<&'static str> {
-    if read_string_value(HKEY_CURRENT_USER, r"Software\RegisteredApplications", "Sanda View")
-        .is_some()
-    {
-        Some("registeredAppUser")
-    } else if read_string_value(
-        HKEY_LOCAL_MACHINE,
-        r"Software\RegisteredApplications",
-        "Sanda View",
-    )
-    .is_some()
-    {
-        Some("registeredAppMachine")
-    } else {
-        None
+fn windows_build_and_revision() -> (u32, u32) {
+    let version_key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+    let build_number = read_string_value(HKEY_LOCAL_MACHINE, version_key, "CurrentBuildNumber")
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(0);
+    let revision = read_u32_value(HKEY_LOCAL_MACHINE, version_key, "UBR").unwrap_or(0);
+    (build_number, revision)
+}
+
+/// 앱 전용 기본 앱 페이지 쿼리를 지원하는 빌드인지 확인합니다.
+///
+/// Microsoft 문서상 이 쿼리는 Windows 11 21H2(빌드 22000.1817)와
+/// 22H2(빌드 22621.1555)의 2023년 4월 누적 업데이트부터 도입됐습니다.
+#[cfg(windows)]
+fn supports_default_app_query() -> bool {
+    let (build_number, revision) = windows_build_and_revision();
+    (build_number == 22000 && revision >= 1817)
+        || (build_number == 22621 && revision >= 1555)
+        || build_number >= 22631
+}
+
+/// URI 쿼리 값으로 쓸 수 있게 이름을 이스케이프합니다.
+#[cfg(windows)]
+fn escape_uri_component(value: &str) -> String {
+    let mut escaped = String::new();
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                escaped.push(byte as char)
+            }
+            _ => escaped.push_str(&format!("%{byte:02X}")),
+        }
     }
+    escaped
+}
+
+/// RegisteredApplications에서 Sanda View로 등록된 실제 이름을 찾습니다.
+#[cfg(windows)]
+fn find_registered_app_name(root: HKEY, current_exe_normalized: &str) -> Option<String> {
+    let registered_apps = RegKey::predef(root)
+        .open_subkey_with_flags(r"Software\RegisteredApplications", KEY_READ)
+        .ok()?;
+
+    for entry in registered_apps.enum_values() {
+        let Ok((name, value)) = entry else {
+            continue;
+        };
+        let Ok(registration_path) = String::from_reg_value(&value) else {
+            continue;
+        };
+        if name.to_lowercase().contains("sanda")
+            || registration_path.to_lowercase().contains("sanda")
+            || normalize_path(&registration_path) == current_exe_normalized
+        {
+            return Some(name);
+        }
+    }
+    None
+}
+
+/// 설치 등록된 이름으로 앱 전용 쿼리 문자열을 만듭니다.
+/// 사용자별 등록(HKCU)을 먼저 보고, 없으면 머신별 등록(HKLM)을 봅니다.
+#[cfg(windows)]
+fn registered_app_query() -> Option<String> {
+    let current_exe = std::env::current_exe()
+        .map(|path| normalize_path(&path.to_string_lossy()))
+        .unwrap_or_default();
+
+    if let Some(name) = find_registered_app_name(HKEY_CURRENT_USER, &current_exe) {
+        return Some(format!(
+            "registeredAppUser={}",
+            escape_uri_component(&name)
+        ));
+    }
+    if let Some(name) = find_registered_app_name(HKEY_LOCAL_MACHINE, &current_exe) {
+        return Some(format!(
+            "registeredAppMachine={}",
+            escape_uri_component(&name)
+        ));
+    }
+    None
 }
 
 /// Windows 버전에 맞는 기본 앱 설정 주소를 만듭니다.
 ///
 /// - Windows 10: 기본 앱 목록을 엽니다.
-/// - Windows 11: 설치 등록된 앱이면 Sanda View 전용 기본 앱 페이지를 엽니다.
-///   (앱 전용 쿼리는 Windows 11에서 도입된 동작이라 Win10에서는 쓰지 않습니다.)
+/// - Windows 11(쿼리 지원 빌드): 설치 등록된 앱이면 Sanda View 전용
+///   기본 앱 페이지를 바로 엽니다.
 /// - 개발 실행처럼 등록되지 않은 경우: 두 버전 모두 기본 목록을 엽니다.
 #[cfg(windows)]
 fn default_apps_settings_uri() -> String {
-    const WINDOWS_11_FIRST_BUILD: u32 = 22000;
-
-    if windows_build_number() >= WINDOWS_11_FIRST_BUILD {
-        if let Some(query_parameter) = registered_app_query_parameter() {
-            return format!("ms-settings:defaultapps?{query_parameter}=Sanda%20View");
+    if supports_default_app_query() {
+        if let Some(query) = registered_app_query() {
+            return format!("ms-settings:defaultapps?{query}");
         }
     }
 
