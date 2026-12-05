@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { ImageInfo } from "../types";
 import { formatBytes } from "../lib/format";
@@ -15,6 +15,9 @@ interface ThumbnailGridProps {
   images: ImageInfo[];
   /** 썸네일 캐시를 지웠을 때 값을 올려 다시 만들게 합니다. */
   thumbnailCacheVersion: number;
+  /** 선택된 파일 경로입니다. 클릭하면 선택만 되고, 더블클릭하면 열립니다. */
+  selectedPath: string | null;
+  onSelect: (path: string) => void;
   onOpen: (index: number) => void;
 }
 
@@ -26,6 +29,8 @@ const ROW_PITCH = CARD_HEIGHT + GRID_GAP;
 export default function ThumbnailGrid({
   images,
   thumbnailCacheVersion,
+  selectedPath,
+  onSelect,
   onOpen,
 }: ThumbnailGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -60,6 +65,77 @@ export default function ThumbnailGrid({
     overscan: 3,
   });
 
+  const selectedIndex = selectedPath
+    ? images.findIndex((image) => image.path === selectedPath)
+    : -1;
+
+  // 처음으로 선택이 잡히면 그 파일이 가운데에 오게 스크롤합니다.
+  // 이후 방향키로 선택이 움직이면 화면 안에 들어오게만 스크롤합니다.
+  const hasScrolledToSelectedRef = useRef(false);
+  useEffect(() => {
+    if (selectedIndex < 0 || !scrollElement || containerWidth === 0) return;
+
+    const selectedRowIndex = Math.floor(selectedIndex / columnCount);
+    if (!hasScrolledToSelectedRef.current) {
+      hasScrolledToSelectedRef.current = true;
+      virtualizer.scrollToIndex(selectedRowIndex, { align: "center" });
+    } else {
+      virtualizer.scrollToIndex(selectedRowIndex, { align: "auto" });
+    }
+    // virtualizer 객체는 렌더링마다 새로 생기므로 의존성에서 제외합니다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedIndex, scrollElement, containerWidth, columnCount]);
+
+  // 방향키로 선택을 이동하고, Enter로 선택한 이미지를 엽니다.
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (images.length === 0) return;
+
+      if (event.key === "Enter") {
+        const target = event.target as HTMLElement | null;
+        const isOnCard = !target || target === document.body || target.closest(".card");
+        if (selectedIndex >= 0 && isOnCard) {
+          event.preventDefault();
+          onOpen(selectedIndex);
+        }
+        return;
+      }
+
+      let nextIndex: number | null = null;
+      switch (event.key) {
+        case "ArrowLeft":
+          nextIndex = selectedIndex <= 0 ? 0 : selectedIndex - 1;
+          break;
+        case "ArrowRight":
+          nextIndex = selectedIndex < 0 ? 0 : Math.min(images.length - 1, selectedIndex + 1);
+          break;
+        case "ArrowUp":
+          nextIndex = selectedIndex < 0 ? 0 : Math.max(0, selectedIndex - columnCount);
+          break;
+        case "ArrowDown":
+          nextIndex =
+            selectedIndex < 0
+              ? 0
+              : Math.min(images.length - 1, selectedIndex + columnCount);
+          break;
+        case "Home":
+          nextIndex = 0;
+          break;
+        case "End":
+          nextIndex = images.length - 1;
+          break;
+        default:
+          return;
+      }
+
+      event.preventDefault();
+      onSelect(images[nextIndex].path);
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [columnCount, images, onOpen, onSelect, selectedIndex]);
+
   return (
     <div ref={containerRef} className="virtual-grid">
       <div className="virtual-grid-inner" style={{ height: virtualizer.getTotalSize() }}>
@@ -84,8 +160,9 @@ export default function ThumbnailGrid({
                   <button
                     key={image.path}
                     type="button"
-                    className="card"
-                    onClick={() => onOpen(imageIndex)}
+                    className={image.path === selectedPath ? "card selected" : "card"}
+                    onClick={() => onSelect(image.path)}
+                    onDoubleClick={() => onOpen(imageIndex)}
                     title={image.path}
                   >
                     <ThumbnailImage

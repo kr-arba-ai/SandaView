@@ -109,6 +109,19 @@ export default function App() {
     }
   }, [isClearingThumbnailCache, showToastMessage]);
 
+  // 목록에서 선택한 파일입니다. 뷰어에서 돌아오면 이 파일이 선택된 상태로 보입니다.
+  const [selectedGridPath, setSelectedGridPath] = useState<string | null>(null);
+
+  const handleCloseViewer = useCallback(() => {
+    if (selectedImage) setSelectedGridPath(selectedImage.path);
+    closeViewer();
+  }, [closeViewer, selectedImage]);
+
+  // 새 폴더를 열면 이전 폴더의 선택은 의미가 없습니다.
+  useEffect(() => {
+    setSelectedGridPath(null);
+  }, [folderPath]);
+
   useDragAndDropPaths(openDroppedPath);
   useExternalOpenEvents(openDroppedPath);
 
@@ -119,7 +132,7 @@ export default function App() {
           key={selectedImage.path}
           images={images}
           index={selectedIndex}
-          onClose={closeViewer}
+          onClose={handleCloseViewer}
           onNavigate={setSelectedIndex}
           onDeleted={removeImage}
           showToastMessage={showToastMessage}
@@ -178,6 +191,8 @@ export default function App() {
           <ThumbnailGrid
             images={images}
             thumbnailCacheVersion={thumbnailCacheVersion}
+            selectedPath={selectedGridPath}
+            onSelect={setSelectedGridPath}
             onOpen={setSelectedIndex}
           />
         ) : (
