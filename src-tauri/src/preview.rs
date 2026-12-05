@@ -14,11 +14,11 @@ use image::DynamicImage;
 const PREVIEW_MAX_SIZE: u32 = 2048;
 
 const RAW_EXTENSIONS: &[&str] = &[
-    "cr2", "cr3", "nef", "nrw", "arw", "raf", "dng", "rw2", "orf", "pef", "srw", "mrw", "x3f",
-    "iiq", "raw",
+    "cr2", "cr3", "crw", "nef", "nrw", "arw", "raf", "dng", "rw2", "orf", "erf", "pef", "srw",
+    "mrw", "x3f", "iiq", "kdc", "mos", "rwl", "3fr", "fff", "mef", "raw",
 ];
 
-const HEIC_EXTENSIONS: &[&str] = &["heic", "heif"];
+const HEIC_EXTENSIONS: &[&str] = &["heic", "heif", "hif"];
 
 fn load_raw_preview(path: &Path) -> Result<DynamicImage, String> {
     let params = rawler::decoders::RawDecodeParams::default();

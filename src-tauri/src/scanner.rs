@@ -22,9 +22,10 @@ pub struct ImageInfo {
 }
 
 pub(crate) const IMAGE_EXTENSIONS: &[&str] = &[
-    "jpg", "jpeg", "png", "webp", "gif", "bmp", "ico", "tif", "tiff", "avif", "svg", "heic",
-    "heif", "cr2", "cr3", "nef", "nrw", "arw", "raf", "dng", "rw2", "orf", "pef", "srw", "mrw",
-    "x3f", "iiq", "raw",
+    "jpg", "jpeg", "jfif", "png", "apng", "webp", "gif", "bmp", "ico", "tif", "tiff", "avif",
+    "svg", "tga", "heic", "heif", "hif", "cr2", "cr3", "crw", "nef", "nrw", "arw", "raf", "dng",
+    "rw2", "orf", "erf", "pef", "srw", "mrw", "x3f", "iiq", "kdc", "mos", "rwl", "3fr", "fff",
+    "mef", "raw",
 ];
 
 pub(crate) fn extension_of(path: &Path) -> String {

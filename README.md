@@ -25,9 +25,9 @@ Tauri 2 + Rust로 만든 가볍고 빠른 이미지 뷰어입니다. 폴더를 �
 
 ## 지원 확장자
 
-`.jpg` `.jpeg` `.png` `.webp` `.gif` `.bmp` `.ico` `.tif` `.tiff` `.avif` `.svg` `.heic` `.heif` `.cr2` `.cr3` `.nef` `.arw` `.raf` `.dng` `.rw2` `.orf` `.pef` `.srw` `.mrw` `.x3f` `.iiq` `.raw`
+`.jpg` `.jpeg` `.jfif` `.png` `.apng` `.webp` `.gif` `.bmp` `.ico` `.tif` `.tiff` `.avif` `.svg` `.tga` `.heic` `.heif` `.hif` `.cr2` `.cr3` `.crw` `.nef` `.nrw` `.arw` `.raf` `.dng` `.rw2` `.orf` `.erf` `.pef` `.srw` `.mrw` `.x3f` `.iiq` `.kdc` `.mos` `.rwl` `.3fr` `.fff` `.mef` `.raw`
 
-- JPG, PNG, WebP, GIF, BMP, ICO, TIFF는 Rust(`image` 크레이트)로 썸네일을 생성합니다.
+- JPG, PNG, WebP, GIF, BMP, ICO, TIFF, TGA는 Rust(`image` 크레이트)로 썸네일을 생성합니다.
 - RAW(CR2/CR3/NEF/ARW/RAF/DNG 등)는 카메라에 내장된 미리보기를 꺼내 썸네일/뷰어에 표시합니다.
 - HEIC/HEIF는 Windows 내장 디코더(WIC)로 변환합니다.
 - AVIF, SVG 등은 웹뷰 원본 표시로 폴백합니다.
@@ -106,8 +106,10 @@ cargo check --manifest-path src-tauri/Cargo.toml
 |---|---|---|
 | 데스크톱 셸 | [Tauri 2](https://tauri.app) | Rust 셸 + OS WebView. Electron 대비 바이너리/메모리 부담이 작음 |
 | 백엔드 코어 | Rust (`src-tauri`) | 폴더 스캔, 썸네일 생성/캐시, 이미지 디코딩 |
-| 프론트엔드 | React 19 + TypeScript + Vite | 그리드/뷰어 UI |
-| 이미지 처리 | `image` 크레이트 | JPEG/PNG/WebP/GIF/BMP/ICO/TIFF 디코딩, 썸네일 JPEG 생성 |
+| 프론트엔드 | React 19 + TypeScript + Vite | 그리드/뷰어 UI, 그리드 가상화(`@tanstack/react-virtual`) |
+| 이미지 처리 | `image` 크레이트 | JPEG/PNG/WebP/GIF/BMP/ICO/TIFF/TGA 디코딩, 썸네일 JPEG 생성 |
+| RAW/HEIC 미리보기 | `rawler`, Windows WIC | RAW 임베디드 미리보기 추출, HEIC/HEIF 변환 (Windows) |
+| EXIF | `kamadak-exif` | 카메라/날짜/GPS 읽기, 방향 자동 회전 |
 | 병렬 처리 | `rayon` | 대량 폴더 스캔 시 헤더(크기) 읽기 병렬화 |
 | 폴더 스캔/감시 | `walkdir`, `notify` | 재귀 스캔 + 파일 변경 이벤트 감지 |
 | 다이얼로그 | `tauri-plugin-dialog` | 네이티브 파일/폴더 열기 |
@@ -126,7 +128,7 @@ sanda-view/
 │   ├── components/         # 그리드, 뷰어, 툴바, 토스트, 모달 등 화면 조각
 │   ├── hooks/              # 폴더/드래그앤드롭/외부 열기/연결 감지/스테이지/키보드/휠 훅
 │   ├── lib/                # 맞춤·줌·팬 계산, 설정 저장, 썸네일 큐, 경로/포맷 유틸
-│   └── types.ts            # ImageInfo, ExtensionAssociationStatus
+│   └── types.ts            # ImageInfo, ExifInfo, ExtensionAssociationStatus
 └── src-tauri/              # Rust 코어
     └── src/
         ├── lib.rs          # Tauri 진입점, 플러그인/커맨드 등록
@@ -135,6 +137,8 @@ sanda-view/
         ├── thumbnail.rs    # 썸네일 생성/디스크 캐시
         ├── clipboard.rs    # Ctrl+C 이미지 복사
         ├── open_file.rs    # 파일 연결로 열린 파일 처리
+        ├── preview.rs      # RAW/HEIC 미리보기 변환, JPEG 저장
+        ├── exif.rs         # EXIF 읽기 (카메라/날짜/GPS/방향)
         ├── file_association.rs # 확장자 연결 감지/기본 앱 설정 열기
         ├── trash.rs        # 휴지통으로 이동
         └── watcher.rs      # 폴더 변경 감시
