@@ -34,7 +34,7 @@
       {
         "ext": ["jpg", "jpeg", "png", "webp", "gif", "bmp", "ico", "tif", "tiff", "avif", "svg"],
         "name": "Sanda View Image",
-        "description": "Sanda View 이미지 파일",
+        "description": "Sanda View image file",
         "role": "Viewer",
         "rank": "Alternate"
       }

@@ -190,6 +190,13 @@
   그 외 버전과 미등록(dev) 상태에서는 기본 목록을 엶.
   지금은 레지스트리에 없으므로 설치본 기준의 앱 전용 페이지가 열리는지는 설치 후 확인 필요.
 
+### MSI 빌드
+
+- MSI 번들 빌드 성공: `src-tauri/target/release/bundle/msi/Sanda View_0.1.0_x64_en-US.msi` (2.93 MiB, 빌드 산출물이라 git에는 포함하지 않음)
+- 첫 시도에서 WiX 링크 실패(LGHT0311): MSI 코드페이지 1252에 파일 연결 설명의
+  한글("Sanda View 이미지 파일")을 넣을 수 없음. 설명을 영어로 바꿔 해결함.
+- 생성된 WiX에 확장자별 ProgId(`Sanda View.jpg` 등)가 등록되는 것을 확인함.
+
 ### 검증
 
 - `npm run build` 통과 (39개 모듈).
