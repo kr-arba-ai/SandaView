@@ -107,6 +107,10 @@ export function parentDirOfFile(filePath: string): string {
  * Rust 쪽에서 연 폴더와 캐시 폴더만 허용합니다.
  */
 export function toSandaAssetUrl(filePath: string): string {
-  // Windows에서는 커스텀 프로토콜 주소가 http://<scheme>.localhost/ 형식입니다.
-  return `http://sandaasset.localhost/${encodeURIComponent(filePath)}`;
+  // Windows 웹뷰는 http://<scheme>.localhost/ 형식을 커스텀 프로토콜로 받지만,
+  // macOS 웹뷰는 scheme://localhost/ 형식을 써야 핸들러에 도달합니다.
+  const isWindows = /Windows/.test(navigator.userAgent);
+  return isWindows
+    ? `http://sandaasset.localhost/${encodeURIComponent(filePath)}`
+    : `sandaasset://localhost/${encodeURIComponent(filePath)}`;
 }

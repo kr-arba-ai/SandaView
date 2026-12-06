@@ -418,6 +418,8 @@
 - HEIC 미리보기: Windows는 WIC, macOS는 내장 `sips`로 JPEG 변환해 디코딩.
 - 파일 연결 상태: macOS에서는 조회 API 대신 번들 문서 타입 선언에 맡기고 안내 버튼을 숨김.
 - macOS에서는 Finder로 연 파일(`RunEvent::Opened`)을 받아 뷰어에서 엶.
+- macOS 커스텀 프로토콜 주소 형식(`sandaasset://localhost/...`) 분기 추가.
+  Windows 형식(`http://sandaasset.localhost/...`)으로는 macOS에서 이미지가 깨져 보였음.
 - macOS 번들 설정(최소 macOS 11.0, ad-hoc 서명)을 추가하고
   GitHub Actions macOS 러너에서 universal(app+dmg) 빌드 워크플로를 만듦.
 
