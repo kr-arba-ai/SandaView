@@ -95,7 +95,17 @@ fn is_default_for_extension(extension: &str, current_exe_normalized: &str) -> bo
     normalize_path(&executable_path_from_command(&open_command)) == current_exe_normalized
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn associated_extensions() -> Vec<String> {
+    // macOS에서는 기본 앱 지정이 Finder 작업이라 상태를 조회하지 않습니다.
+    // 앱 번들이 문서 타입을 선언하므로 선택지에 표시되고, 안내 버튼도 띄우지 않습니다.
+    crate::scanner::IMAGE_EXTENSIONS
+        .iter()
+        .map(|extension| (*extension).to_string())
+        .collect()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn associated_extensions() -> Vec<String> {
     Vec::new()
 }
@@ -233,8 +243,12 @@ pub fn open_default_apps_settings() -> Result<(), String> {
             .map_err(|err| format!("기본 앱 설정을 열 수 없습니다: {err}"))?;
         Ok(())
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     {
-        Err("Windows 전용 기능입니다.".to_string())
+        Err("macOS에서는 Finder에서 기본 앱으로 지정해 주세요.".to_string())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        Err("이 플랫폼에서는 지원되지 않습니다.".to_string())
     }
 }

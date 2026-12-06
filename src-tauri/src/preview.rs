@@ -39,9 +39,13 @@ pub fn load_decoded_image(path: &Path) -> Result<DynamicImage, String> {
         {
             return decode_heic_with_wic(path);
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
         {
-            return Err("HEIC 미리보기는 Windows에서만 지원됩니다.".to_string());
+            return decode_heic_with_sips(path);
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            return Err("HEIC 미리보기는 이 플랫폼에서 지원되지 않습니다.".to_string());
         }
     }
 
@@ -233,4 +237,41 @@ fn decode_heic_with_wic_inner(path: &Path) -> Result<DynamicImage, String> {
         .ok_or_else(|| "HEIC 이미지 버퍼를 만들 수 없습니다.".to_string())?;
         Ok(DynamicImage::ImageRgba8(buffer))
     }
+}
+
+/// macOS 내장 `sips` 도구로 HEIC/HEIF를 JPEG로 변환해 디코딩합니다.
+#[cfg(target_os = "macos")]
+fn decode_heic_with_sips(path: &Path) -> Result<DynamicImage, String> {
+    let unique_suffix = format!(
+        "{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0)
+    );
+    let temp_path = std::env::temp_dir().join(format!("sanda-view-heic-{unique_suffix}.jpg"));
+
+    let output = std::process::Command::new("/usr/bin/sips")
+        .args(["-s", "format", "jpeg"])
+        .arg(path)
+        .args(["--out"])
+        .arg(&temp_path)
+        .output()
+        .map_err(|err| format!("HEIC 디코딩에 실패했습니다(sips 실행): {err}"))?;
+
+    if !output.status.success() || !temp_path.is_file() {
+        let _ = fs::remove_file(&temp_path);
+        return Err("HEIC 디코딩에 실패했습니다(sips).".to_string());
+    }
+
+    let decoded = image::open(&temp_path)
+        .map_err(|err| format!("HEIC 디코딩에 실패했습니다(sips 결과 열기): {err}"));
+    let _ = fs::remove_file(&temp_path);
+    let mut image = decoded?;
+
+    if let Some(orientation) = crate::exif::read_orientation(path) {
+        image.apply_orientation(orientation);
+    }
+    Ok(image)
 }

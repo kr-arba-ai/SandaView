@@ -19,6 +19,10 @@ interface ThumbnailGridProps {
   selectedPath: string | null;
   onSelect: (path: string) => void;
   onOpen: (index: number) => void;
+  /** 북마크된 파일인지 알려줍니다. */
+  isBookmarked?: (path: string) => boolean;
+  /** 카드 별표를 눌렀을 때 북마크를 토글합니다. */
+  onToggleBookmark?: (path: string) => void;
 }
 
 const CARD_MIN_WIDTH = 170;
@@ -32,6 +36,8 @@ export default function ThumbnailGrid({
   selectedPath,
   onSelect,
   onOpen,
+  isBookmarked,
+  onToggleBookmark,
 }: ThumbnailGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
@@ -101,6 +107,19 @@ export default function ThumbnailGrid({
         return;
       }
 
+      if (
+        (event.key === "b" || event.key === "B") &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        if (selectedIndex >= 0) {
+          event.preventDefault();
+          onToggleBookmark?.(images[selectedIndex].path);
+        }
+        return;
+      }
+
       let nextIndex: number | null = null;
       switch (event.key) {
         case "ArrowLeft":
@@ -134,7 +153,7 @@ export default function ThumbnailGrid({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [columnCount, images, onOpen, onSelect, selectedIndex]);
+  }, [columnCount, images, onOpen, onSelect, onToggleBookmark, selectedIndex]);
 
   return (
     <div ref={containerRef} className="virtual-grid">
@@ -156,11 +175,20 @@ export default function ThumbnailGrid({
             >
               {rowImages.map((image, offsetInRow) => {
                 const imageIndex = virtualRow.index * columnCount + offsetInRow;
+                const bookmarked = isBookmarked?.(image.path) ?? false;
                 return (
                   <button
                     key={image.path}
                     type="button"
-                    className={image.path === selectedPath ? "card selected" : "card"}
+                    className={
+                      image.path === selectedPath
+                        ? bookmarked
+                          ? "card selected bookmarked"
+                          : "card selected"
+                        : bookmarked
+                          ? "card bookmarked"
+                          : "card"
+                    }
                     onClick={() => onSelect(image.path)}
                     onDoubleClick={() => onOpen(imageIndex)}
                     title={image.path}
@@ -169,6 +197,20 @@ export default function ThumbnailGrid({
                       key={`${image.path}:${thumbnailCacheVersion}`}
                       image={image}
                     />
+                    <span
+                      className="card-star"
+                      role="button"
+                      title={bookmarked ? "북마크 해제" : "북마크"}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onToggleBookmark?.(image.path);
+                      }}
+                      onDoubleClick={(event) => event.stopPropagation()}
+                    >
+                      <span className={bookmarked ? "card-star-glyph filled" : "card-star-glyph outline"}>
+                        {bookmarked ? "★" : "☆"}
+                      </span>
+                    </span>
                     <span className="card-name">{image.name}</span>
                     <span className="card-meta">
                       {formatBytes(image.sizeBytes)}

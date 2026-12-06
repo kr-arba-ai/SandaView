@@ -14,6 +14,8 @@ interface ViewerToolbarProps {
   onZoomOut: () => void;
   onApplyFitMode: (fitMode: FitMode) => void;
   onRotateClockwise: () => void;
+  isBookmarked: boolean;
+  onToggleBookmark: () => void;
   onClose: () => void;
   hideTopBar: boolean;
   onHideTopBarChange: (shouldHide: boolean) => void;
@@ -37,6 +39,8 @@ export default function ViewerToolbar({
   onZoomOut,
   onApplyFitMode,
   onRotateClockwise,
+  isBookmarked,
+  onToggleBookmark,
   onClose,
   hideTopBar,
   onHideTopBarChange,
@@ -88,6 +92,14 @@ export default function ViewerToolbar({
         </div>
         <button type="button" onClick={onRotateClockwise}>
           회전
+        </button>
+        <button
+          type="button"
+          className={isBookmarked ? "bookmark-toggle on" : "bookmark-toggle"}
+          onClick={onToggleBookmark}
+          title={isBookmarked ? "북마크 해제" : "북마크"}
+        >
+          {isBookmarked ? "★ 북마크됨" : "☆ 북마크"}
         </button>
         <button type="button" onClick={onClose}>
           목록으로

@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import ThumbnailGrid from "./components/ThumbnailGrid";
+import BookmarkPanel from "./components/BookmarkPanel";
+import ConfirmModal from "./components/ConfirmModal";
 import Viewer from "./components/Viewer";
 import CenterToast from "./components/CenterToast";
 import ExtensionStatusButton from "./components/ExtensionStatusButton";
 import { useImageFolder } from "./hooks/useImageFolder";
+import { useBookmarks, type BookmarkWithMissing } from "./hooks/useBookmarks";
 import { useDragAndDropPaths } from "./hooks/useDragAndDropPaths";
 import { useExternalOpenEvents } from "./hooks/useExternalOpenEvents";
 import {
@@ -39,6 +42,38 @@ export default function App() {
     removeImage,
   } = useImageFolder();
 
+  const {
+    folders: bookmarkFolders,
+    bookmarks: bookmarkItems,
+    inboxCollapsed,
+    pendingUnbookmarkPath,
+    isBookmarked,
+    refreshMissing,
+    toggleBookmark,
+    confirmUnbookmark,
+    cancelUnbookmark,
+    removeBookmark,
+    createFolder,
+    renameFolder,
+    deleteFolder,
+    toggleFolderCollapsed,
+    toggleInboxCollapsed,
+    moveBookmark,
+    moveFolder,
+  } = useBookmarks();
+
+  const [isBookmarkPanelOpen, setIsBookmarkPanelOpen] = useState(false);
+  const [onlyBookmarks, setOnlyBookmarks] = useState(false);
+  const [showClearThumbnailConfirm, setShowClearThumbnailConfirm] = useState(false);
+  const [highlightBookmarkPath, setHighlightBookmarkPath] = useState<string | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
+
   // 창은 숨김 상태로 시작합니다. 복원이 끝난 뒤 표시되도록 마운트 때 한 번 더 표시합니다.
   useEffect(() => {
     try {
@@ -53,7 +88,7 @@ export default function App() {
   // 목록 화면에서는 "ESC 종료" 체크와 관계없이 Esc를 누르면 앱을 종료합니다.
   // 뷰어가 열려 있을 때는 뷰어 쪽 ESC 처리(종료 또는 목록 복귀)를 따릅니다.
   useEffect(() => {
-    if (selectedImage) return undefined;
+    if (selectedImage || pendingUnbookmarkPath || showClearThumbnailConfirm) return undefined;
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") exitApp();
@@ -61,7 +96,7 @@ export default function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedImage]);
+  }, [selectedImage, pendingUnbookmarkPath, showClearThumbnailConfirm]);
 
   // 토스트는 App에서 관리합니다. 이미지를 넘길 때 뷰어가 새로 마운트돼도
   // "첫 번째/마지막 이미지 입니다" 같은 알림이 사라지지 않기 위함입니다.
@@ -136,6 +171,64 @@ export default function App() {
     setSelectedGridPath(null);
   }, [folderPath]);
 
+  const imagesByPath = useMemo(
+    () => new Map(images.map((image) => [image.path, image])),
+    [images],
+  );
+
+  const visibleImages = useMemo(
+    () => (onlyBookmarks ? images.filter((image) => isBookmarked(image.path)) : images),
+    [images, onlyBookmarks, isBookmarked],
+  );
+
+  // 폴더 내용이 바뀔 때마다 북마크 파일 존재 여부를 맞춥니다.
+  useEffect(() => {
+    void refreshMissing();
+  }, [images, refreshMissing]);
+
+  const handleToggleBookmark = useCallback(
+    (path: string) => {
+      const wasBookmarked = isBookmarked(path);
+      toggleBookmark(path);
+      if (!wasBookmarked) {
+        setHighlightBookmarkPath(path);
+        if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = window.setTimeout(() => setHighlightBookmarkPath(null), 1500);
+        showToastMessage("새 북마크에 추가됨 (맨 위)");
+      }
+    },
+    [isBookmarked, toggleBookmark, showToastMessage],
+  );
+
+  const handleConfirmUnbookmark = useCallback(() => {
+    const wasPending = pendingUnbookmarkPath !== null;
+    confirmUnbookmark();
+    if (wasPending) showToastMessage("북마크를 해제했습니다");
+  }, [pendingUnbookmarkPath, confirmUnbookmark, showToastMessage]);
+
+  const handleConfirmClearThumbnail = useCallback(async () => {
+    setShowClearThumbnailConfirm(false);
+    await clearThumbnailCache();
+  }, [clearThumbnailCache]);
+
+  /** 북마크를 더블클릭했을 때 그 파일을 뷰어에서 엽니다. */
+  const handleOpenBookmark = useCallback(
+    async (bookmark: BookmarkWithMissing) => {
+      if (bookmark.missing) return;
+      const currentIndex = images.findIndex((image) => image.path === bookmark.path);
+      if (currentIndex >= 0) {
+        setSelectedIndex(currentIndex);
+      } else {
+        await openDroppedPath(bookmark.path);
+      }
+    },
+    [images, openDroppedPath],
+  );
+
+  const pendingUnbookmarkName = pendingUnbookmarkPath
+    ? (pendingUnbookmarkPath.split(/[\\/]/).pop() ?? pendingUnbookmarkPath)
+    : null;
+
   useDragAndDropPaths(openDroppedPath);
   useExternalOpenEvents(openDroppedPath);
 
@@ -149,11 +242,23 @@ export default function App() {
           onClose={handleCloseViewer}
           onNavigate={setSelectedIndex}
           onDeleted={removeImage}
+          isBookmarked={isBookmarked(selectedImage.path)}
+          onToggleBookmark={handleToggleBookmark}
           showToastMessage={showToastMessage}
           extensionStatusKind={extensionStatusKind}
           extensionStatusLabel={extensionStatusLabel}
           extensionStatusTitle={extensionStatusTitle}
           onExtensionAssociationClick={handleExtensionAssociationClick}
+        />
+        <ConfirmModal
+          isOpen={pendingUnbookmarkPath !== null}
+          title="북마크를 해제하겠습니까?"
+          name={pendingUnbookmarkName}
+          message="북마크 목록에서만 제거됩니다. 파일은 삭제되지 않습니다."
+          confirmLabel="북마크 해제"
+          danger
+          onCancel={cancelUnbookmark}
+          onConfirm={handleConfirmUnbookmark}
         />
         <CenterToast text={toast?.text ?? null} />
       </>
@@ -167,7 +272,15 @@ export default function App() {
       : "파일/폴더를 열거나 이미지를 끌어다 놓으세요";
 
   return (
-    <div className="app">
+    <div
+      className="app"
+      onPointerDown={(event) => {
+        // 오래 남아 있는 텍스트 선택을 클릭 한 번으로 지웁니다. (이름 수정 입력은 제외)
+        if (!(event.target as HTMLElement).closest("input, textarea")) {
+          window.getSelection()?.removeAllRanges();
+        }
+      }}
+    >
       <header className="toolbar">
         <div className="brand">
           <img className="brand-icon" src={appIconUrl} alt="" />
@@ -180,35 +293,72 @@ export default function App() {
           폴더 열기
         </button>
         <span className="toolbar-status">{statusText}</span>
-        <button
-          type="button"
-          onClick={clearThumbnailCache}
-          disabled={isClearingThumbnailCache}
-          title="썸네일 캐시 파일을 모두 지웁니다"
-        >
-          썸네일 지우기
-        </button>
-        <ExtensionStatusButton
-          kind={extensionStatusKind}
-          label={extensionStatusLabel}
-          title={extensionStatusTitle}
-          onClick={handleExtensionAssociationClick}
-        />
+        <div className="toolbar-right">
+          {images.length > 0 ? (
+            <label className="topbar-hide-toggle" title="북마크한 이미지만 보여줍니다">
+              <input
+                type="checkbox"
+                checked={onlyBookmarks}
+                onChange={(event) => setOnlyBookmarks(event.currentTarget.checked)}
+              />
+              북마크만 보기
+            </label>
+          ) : null}
+          <button
+            type="button"
+            className={isBookmarkPanelOpen ? "bookmark-toggle on" : "bookmark-toggle"}
+            onClick={() => setIsBookmarkPanelOpen((previous) => !previous)}
+            title="북마크 목록 표시"
+          >
+            ★ 북마크 목록
+          </button>
+          <ExtensionStatusButton
+            kind={extensionStatusKind}
+            label={extensionStatusLabel}
+            title={extensionStatusTitle}
+            onClick={handleExtensionAssociationClick}
+          />
+          <span className="toolbar-separator" />
+          <button
+            type="button"
+            className="thumbnail-clear-button"
+            onClick={() => setShowClearThumbnailConfirm(true)}
+            disabled={isClearingThumbnailCache}
+            title="썸네일 캐시 파일을 모두 지웁니다"
+          >
+            썸네일 지우기
+          </button>
+        </div>
       </header>
 
       {errorMessage && <div className="error">{errorMessage}</div>}
 
-      <main className="content">
+      <div className="main-row">
+        <main className="content">
         {isLoading ? (
           <p className="empty">폴더를 읽는 중…</p>
         ) : images.length > 0 ? (
-          <ThumbnailGrid
-            images={images}
-            thumbnailCacheVersion={thumbnailCacheVersion}
-            selectedPath={selectedGridPath}
-            onSelect={setSelectedGridPath}
-            onOpen={setSelectedIndex}
-          />
+          visibleImages.length > 0 ? (
+            <ThumbnailGrid
+              images={visibleImages}
+              thumbnailCacheVersion={thumbnailCacheVersion}
+              selectedPath={selectedGridPath}
+              onSelect={setSelectedGridPath}
+              onOpen={(visibleIndex) => {
+                const visibleImage = visibleImages[visibleIndex];
+                if (!visibleImage) return;
+                const originalIndex = images.findIndex((image) => image.path === visibleImage.path);
+                if (originalIndex >= 0) setSelectedIndex(originalIndex);
+              }}
+              isBookmarked={isBookmarked}
+              onToggleBookmark={handleToggleBookmark}
+            />
+          ) : (
+            <div className="empty">
+              <p>북마크한 이미지가 없습니다.</p>
+              <p className="empty-hint">카드 오른쪽 위의 별을 눌러 북마크를 추가해 보세요.</p>
+            </div>
+          )
         ) : (
           <div className="empty">
             <div className="empty-title">
@@ -231,7 +381,50 @@ export default function App() {
             </div>
           </div>
         )}
-      </main>
+        </main>
+
+        {isBookmarkPanelOpen ? (
+          <BookmarkPanel
+            folders={bookmarkFolders}
+            bookmarks={bookmarkItems}
+            inboxCollapsed={inboxCollapsed}
+            highlightPath={highlightBookmarkPath}
+            thumbnailCacheVersion={thumbnailCacheVersion}
+            imagesByPath={imagesByPath}
+            onClose={() => setIsBookmarkPanelOpen(false)}
+            onToggleInboxCollapsed={toggleInboxCollapsed}
+            onToggleFolderCollapsed={toggleFolderCollapsed}
+            onCreateFolder={createFolder}
+            onRenameFolder={renameFolder}
+            onDeleteFolder={deleteFolder}
+            onToggleBookmark={handleToggleBookmark}
+            onRemoveBookmark={removeBookmark}
+            onOpenBookmark={handleOpenBookmark}
+            onMoveBookmark={moveBookmark}
+            onMoveFolder={moveFolder}
+          />
+        ) : null}
+      </div>
+
+      <ConfirmModal
+        isOpen={pendingUnbookmarkPath !== null}
+        title="북마크를 해제하겠습니까?"
+        name={pendingUnbookmarkName}
+        message="북마크 목록에서만 제거됩니다. 파일은 삭제되지 않습니다."
+        confirmLabel="북마크 해제"
+        danger
+        onCancel={cancelUnbookmark}
+        onConfirm={handleConfirmUnbookmark}
+      />
+      <ConfirmModal
+        isOpen={showClearThumbnailConfirm}
+        title="썸네일 캐시를 지우겠습니까?"
+        message="모든 이미지의 썸네일 캐시가 삭제됩니다. 다음에 폴더를 열면 썸네일을 다시 만듭니다. 원본 파일은 삭제되지 않습니다."
+        confirmLabel="지우기"
+        danger
+        onCancel={() => setShowClearThumbnailConfirm(false)}
+        onConfirm={handleConfirmClearThumbnail}
+      />
 
       <CenterToast text={toast?.text ?? null} />
     </div>

@@ -41,6 +41,7 @@ pub fn run() {
             commands::clear_thumbnail_cache,
             commands::get_preview_image,
             commands::get_exif_info,
+            commands::get_missing_bookmark_paths,
             clipboard::copy_image_to_clipboard,
             trash::trash_image,
             watcher::set_watched_folder,
@@ -58,5 +59,27 @@ pub fn run() {
         open_file::queue_open_file(app.handle(), path);
     }
 
-    app.run(|_app_handle, _event| {});
+    app.run(|app_handle, event| {
+        // macOS에서는 Finder에서 파일을 열면 RunEvent::Opened로 경로가 전달됩니다.
+        #[cfg(target_os = "macos")]
+        {
+            if let tauri::RunEvent::Opened { urls } = event {
+                for url in urls {
+                    if let Ok(path) = url.to_file_path() {
+                        if crate::scanner::is_image_path(&path) {
+                            open_file::queue_open_file(
+                                app_handle,
+                                path.to_string_lossy().into_owned(),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = app_handle;
+            let _ = event;
+        }
+    });
 }

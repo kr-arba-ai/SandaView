@@ -64,6 +64,16 @@ pub async fn get_preview_image(app: tauri::AppHandle, path: String) -> Result<St
     .map_err(|err| format!("미리보기 작업을 실행할 수 없습니다: {err}"))?
 }
 
+/// 북마크 경로 중 실제로 존재하지 않는 파일 경로를 돌려줍니다.
+/// (폴더가 열려 있지 않은 북마크도 파일 존재 여부만으로 판단합니다.)
+#[tauri::command]
+pub fn get_missing_bookmark_paths(paths: Vec<String>) -> Vec<String> {
+    paths
+        .into_iter()
+        .filter(|path| !std::path::Path::new(path).is_file())
+        .collect()
+}
+
 /// 파일의 EXIF 정보(카메라/날짜/GPS)를 읽어 돌려줍니다. (백그라운드 스레드에서 실행)
 #[tauri::command]
 pub async fn get_exif_info(path: String) -> Result<crate::exif::ExifInfo, String> {

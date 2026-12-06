@@ -76,6 +76,8 @@ interface ViewerProps {
   onClose: () => void;
   onNavigate: (index: number) => void;
   onDeleted: (path: string) => void;
+  isBookmarked: boolean;
+  onToggleBookmark: (path: string) => void;
   showToastMessage: (text: string) => void;
   extensionStatusKind: ExtensionStatusKind;
   extensionStatusLabel: string;
@@ -89,6 +91,8 @@ export default function Viewer({
   onClose,
   onNavigate,
   onDeleted,
+  isBookmarked,
+  onToggleBookmark,
   showToastMessage,
   extensionStatusKind,
   extensionStatusLabel,
@@ -445,6 +449,9 @@ export default function Viewer({
     onZoomOut: zoomOut,
     onApplyFitMode: applyFitModeFromKeyboard,
     onRotateClockwise: rotateClockwise,
+    onToggleBookmarkCurrentImage: () => {
+      if (image) onToggleBookmark(image.path);
+    },
     onCopyCurrentImage: copyCurrentImage,
     onRequestDelete: openDeleteConfirm,
     onCancelDelete: cancelDelete,
@@ -519,7 +526,9 @@ export default function Viewer({
   function handleViewerMouseMove(event: ReactMouseEvent<HTMLDivElement>) {
     if (!hideTopBar) return;
     const pointerY = event.clientY - event.currentTarget.getBoundingClientRect().top;
-    setIsTopBarHovered(pointerY <= TOP_BAR_REVEAL_ZONE_PX);
+    // 툴바가 두 줄로 늘어난 경우에도 툴바 전체 영역에 마우스가 있으면 유지합니다.
+    const revealZonePx = Math.max(TOP_BAR_REVEAL_ZONE_PX, topBarHeight);
+    setIsTopBarHovered(pointerY <= revealZonePx);
   }
 
   return (
@@ -542,6 +551,8 @@ export default function Viewer({
         onZoomOut={zoomOut}
         onApplyFitMode={applyFitMode}
         onRotateClockwise={rotateClockwise}
+        isBookmarked={isBookmarked}
+        onToggleBookmark={() => onToggleBookmark(image.path)}
         onClose={onClose}
         hideTopBar={hideTopBar}
         onHideTopBarChange={toggleHideTopBar}

@@ -14,6 +14,7 @@ import type { FitMode } from "../lib/viewerMath";
  * - + / - : 확대/축소
  * - 1 / 2 / 3 : 전체 맞춤 / 세로 맞춤 / 가로 맞춤
  * - R: 시계 방향으로 90도 회전
+ * - B: 북마크 추가/해제
  * - Tab: 하단 정보바 켜기/끄기
  * - Esc: 목록으로 돌아가기 (또는 "ESC 종료" 설정이 켜져 있으면 앱 종료)
  */
@@ -28,6 +29,7 @@ interface UseViewerKeyboardOptions {
   onZoomOut: () => void;
   onApplyFitMode: (fitMode: FitMode) => void;
   onRotateClockwise: () => void;
+  onToggleBookmarkCurrentImage: () => void;
   onCopyCurrentImage: () => void;
   onRequestDelete: () => void;
   onCancelDelete: () => void;
@@ -46,6 +48,7 @@ export function useViewerKeyboard({
   onZoomOut,
   onApplyFitMode,
   onRotateClockwise,
+  onToggleBookmarkCurrentImage,
   onCopyCurrentImage,
   onRequestDelete,
   onCancelDelete,
@@ -103,6 +106,13 @@ export function useViewerKeyboard({
         onApplyFitMode("width");
       } else if (event.key === "r" || event.key === "R") {
         onRotateClockwise();
+      } else if (
+        (event.key === "b" || event.key === "B") &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        onToggleBookmarkCurrentImage();
       }
     }
 
@@ -119,6 +129,7 @@ export function useViewerKeyboard({
     onZoomOut,
     onApplyFitMode,
     onRotateClockwise,
+    onToggleBookmarkCurrentImage,
     onCopyCurrentImage,
     onRequestDelete,
     onCancelDelete,

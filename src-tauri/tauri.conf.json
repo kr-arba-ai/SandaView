@@ -28,6 +28,10 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "msi"],
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    },
     "fileAssociations": [
       {
         "ext": [

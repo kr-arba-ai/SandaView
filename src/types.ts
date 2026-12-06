@@ -33,3 +33,17 @@ export interface ExifInfo {
   gpsLongitude: number | null;
   orientation: number | null;
 }
+
+/** 사용자가 만든 북마크 폴더 (묶음) */
+export interface BookmarkFolder {
+  id: string;
+  name: string;
+  collapsed: boolean;
+}
+
+/** 북마크 한 개. 폴더 하나에만 속합니다. */
+export interface BookmarkItem {
+  path: string;
+  name: string;
+  folderId: string;
+}
