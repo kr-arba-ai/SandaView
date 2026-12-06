@@ -426,6 +426,9 @@
 - `npm run build` 통과 (56개 모듈).
 - `cargo check` 통과.
 - 개발 실행(`tauri dev`)에서 북마크 추가/해제 확인, 패널, 썸네일 지우기 확인 확인.
+- Windows MSI 0.1.1 빌드 통과 (4.71 MiB).
+- macOS판은 GitHub Actions에서 universal dmg로 빌드해 v0.1.1 릴리스에 함께 올림.
+  0.1.0 릴리스에는 Windows MSI만 남기고 macOS 파일은 제거함.
 
 ### 구현할지 고민 중인 사항
 
