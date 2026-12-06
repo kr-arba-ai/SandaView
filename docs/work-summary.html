@@ -56,14 +56,14 @@
         <div class="cards">
           <div class="card"><strong>플랫폼</strong>Windows 10/11 · macOS</div>
           <div class="card"><strong>기술 스택</strong>Tauri 2 + Rust + React/TypeScript</div>
-          <div class="card"><strong>현재 버전</strong>v0.1.1 (MSI · macOS dmg 배포)</div>
-          <div class="card"><strong>MSI 크기</strong>4.71 MiB</div>
+          <div class="card"><strong>현재 버전</strong>v0.1.2 (MSI · macOS dmg 배포)</div>
+          <div class="card"><strong>MSI 크기</strong>5.02 MiB</div>
         </div>
         <p>
           저장소: <a href="https://github.com/kr-arba-ai/SandaView">github.com/kr-arba-ai/SandaView</a><br />
-          릴리스: <a href="https://github.com/kr-arba-ai/SandaView/releases/tag/v0.1.1">v0.1.1</a> ·
-          <a href="https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.1/Sanda.View_0.1.1_x64_en-US.msi">MSI 다운로드</a> ·
-          <a href="https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.1/Sanda.View_0.1.1_universal.dmg">macOS dmg 다운로드</a>
+          릴리스: <a href="https://github.com/kr-arba-ai/SandaView/releases/tag/v0.1.2">v0.1.2</a> ·
+          <a href="https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.2/Sanda.View_0.1.2_x64_en-US.msi">MSI 다운로드</a> ·
+          <a href="https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.2/Sanda.View_0.1.2_universal.dmg">macOS dmg 다운로드</a>
         </p>
       </header>
 
@@ -110,6 +110,11 @@
         <tr><td>북마크를 폴더로 정리</td><td>새 북마크는 맨 위 “새 북마크”에 쌓이고, 사용자가 만든 북마크 폴더로 끌어다 넣으며 정리함. 폴더 이름 수정/새 폴더/삭제/순서 변경 지원. 패널 클릭은 패널 안에서만 선택되고 더블클릭하면 뷰어로 열림. 파일이 없어진 북마크는 “파일 없음”으로 표시하고 해제 시 확인 창을 거침.</td></tr>
         <tr><td>썸네일 지우기 실수 방지</td><td>버튼을 도구 모음 오른쪽 끝으로 옮기고, 지우기 전에 확인 창을 띄우게 함.</td></tr>
         <tr><td>macOS 빌드</td><td>플랫폼 분기(HEIC는 macOS sips, Finder 열기 이벤트, 파일 연결 표시 방식)를 넣고 GitHub Actions macOS 러너에서 universal(.app/.dmg) 빌드.</td></tr>
+        <tr><td>압축파일 열기 (ZIP·7Z·TAR·암호)</td><td>ZIP/CBZ(암호 AES 포함), 7Z/CB7(암호 포함), TAR 전부(.tar/.tar.gz/.tar.xz/.tar.zst/.tar.bz2)를 임시 세션 폴더에 풀어 목록을 여는 흐름으로 구현. 진행 모달과 취소, 비밀번호 입력, 드래그앤드롭 동일 동작, 경로 탈출 차단과 AppleDouble 필터를 적용함.</td></tr>
+        <tr><td>1장/2장 보기와 스프레드 자르기</td><td>뷰어 모드 메뉴에서 설정. 1장 보기에서는 인식 비율보다 넓은 스프레드를 자동으로 반으로 자르고(자르기 오프셋·인식 비율 조정 가능), 2장 보기에서는 자르지 않음. 넓은 이미지는 다음 장과 붙이지 않고 단독 표시하는 옵션을 둠. 짝 오프셋(1-2 / 1 단독·2-3)과 역순(오른쪽 먼저)도 지원함.</td></tr>
+        <tr><td>목록 정렬 순방향/역방향</td><td>모든 목록에 적용되는 정렬 버튼을 추가함. 방향을 바꾸면 선택을 해제하고 스크롤을 맨 위로 올림. 첫 화면에서는 정렬·썸네일 지우기 버튼(구분선 포함)을 숨김.</td></tr>
+        <tr><td>Windows 제목표시줄 제거</td><td>Windows에서만 네이티브 타이틀바를 끄고 툴바 드래그로 창을 이동하게 함(버튼·입력에는 드래그 미적용). macOS는 네이티브 타이틀바 유지.</td></tr>
+        <tr><td>상단바 숨김 중 메뉴 유지</td><td>뷰어 모드 메뉴가 열린 동안 상단바가 사라지지 않게 고정 표시하도록 수정함.</td></tr>
       </table>
 
       <h2>2. 작업 타임라인</h2>
@@ -160,6 +165,15 @@
         <li>MSI를 빌드해 GitHub 릴리스 v0.1.1로 게시함. macOS 버전은 GitHub Actions에서 universal dmg를 빌드해 함께 올림.</li>
       </ul>
 
+      <h3>압축 열기와 뷰어 모드 (0.1.2)</h3>
+      <ul>
+        <li>압축파일(ZIP/CBZ·암호 ZIP, 7Z/CB7, TAR 전부)을 임시 폴더에 풀어 목록에서 여는 흐름을 구현함. 추출 진행 모달·취소·비밀번호 입력을 지원하고, 드래그앤드롭도 동일하게 동작함.</li>
+        <li>뷰어 모드 메뉴를 추가함: 자체 온오프, 1장 자동 자르기(인식 비율·자르기 오프셋), 2장 보기 짝 오프셋·역순, 넓은 스프레드 단독 표시 옵션.</li>
+        <li>목록 정렬 방향(순방향/역방향)을 모든 목록에 적용하고, 정렬 시 선택 해제와 스크롤 맨 위 이동을 넣음.</li>
+        <li>Windows만 제목표시줄을 제거하고 툴바 드래그 이동을 적용함. 맥은 네이티브 타이틀바 유지.</li>
+        <li>MSI 5.02 MiB / NSIS 3.41 MiB로 0.1.2를 빌드하고 GitHub 릴리스에 macOS dmg와 함께 게시함.</li>
+      </ul>
+
       <h2>3. 검증 결과</h2>
       <table>
         <tr><th>항목</th><th>결과</th></tr>
@@ -169,7 +183,8 @@
         <tr><td>HEIC 샘플</td><td>WIC 변환 후 표시 확인</td></tr>
         <tr><td>RAW 샘플</td><td>Canon CR2/DNG 표시 확인. Blackmagic DNG는 변환 실패 시 플레이스홀더 표시</td></tr>
         <tr><td>대량 폴더</td><td>PNG 4202장 폴더에서 콜드 캐시 테스트. 첫 화면 썸네일이 약 1~2초 안에 나타나고 빠르게 내린 뒤 멈춘 위치도 로딩됨</td></tr>
-        <tr><td>MSI</td><td><code>Sanda View_0.1.0_x64_en-US.msi</code> 생성 (4.70 MiB)</td></tr>
+        <tr><td>압축 추출 테스트</td><td><code>cargo test archive::</code> 12개 통과 — ZIP(자연 순서·AppleDouble 제외·store/deflate/bzip2/zstd/LZMA 방식·ZIP64), 암호 ZIP/7z(없음·틀림·맞음), TAR 전 변형(.tar/.gz/.xz/.zst/.bz2), 단일 압축, 경로 탈출 차단</td></tr>
+        <tr><td>MSI</td><td><code>Sanda View_0.1.2_x64_en-US.msi</code> 생성 (5.02 MiB), NSIS 설치 프로그램 3.41 MiB</td></tr>
       </table>
 
       <h2>4. 스크린샷</h2>
@@ -190,8 +205,8 @@
 
       <h2>5. 현재 상태와 보류 사항</h2>
       <ul>
-        <li><span class="badge">완료</span> MVP, 뷰어 조작, 파일 연결, RAW/HEIC 프리뷰, EXIF 패널/자동 회전, 그리드 가상화, 커스텀 프로토콜, MSI 릴리스</li>
-        <li><span class="badge gray">보류/고민</span> 정렬/검색/필터, 즐겨찾기·태그(SQLite) — 지금은 필요하지 않다고 판단</li>
+        <li><span class="badge">완료</span> MVP, 뷰어 조작, 파일 연결, RAW/HEIC 프리뷰, EXIF 패널/자동 회전, 그리드 가상화, 커스텀 프로토콜, 압축 열기, 뷰어 모드(1장/2장·스프레드 자르기), 목록 정렬, MSI 릴리스</li>
+        <li><span class="badge gray">보류/고민</span> 검색/필터, 즐겨찾기·태그(SQLite) — 지금은 필요하지 않다고 판단 (정렬 방향은 0.1.2에 구현됨)</li>
         <li>업데이트는 새 버전 MSI를 위에 설치하는 방식이며, 자동 업데이터는 아직 없음.</li>
       </ul>
 
