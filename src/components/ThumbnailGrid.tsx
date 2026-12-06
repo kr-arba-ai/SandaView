@@ -23,6 +23,8 @@ interface ThumbnailGridProps {
   isBookmarked?: (path: string) => boolean;
   /** 카드 별표를 눌렀을 때 북마크를 토글합니다. */
   onToggleBookmark?: (path: string) => void;
+  /** 값이 바뀌면 목록 스크롤을 맨 위로 올립니다. (정렬 방향 변경 등) */
+  scrollResetKey?: string | number;
 }
 
 const CARD_MIN_WIDTH = 170;
@@ -38,6 +40,7 @@ export default function ThumbnailGrid({
   onOpen,
   isBookmarked,
   onToggleBookmark,
+  scrollResetKey,
 }: ThumbnailGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
@@ -91,6 +94,17 @@ export default function ThumbnailGrid({
     // virtualizer 객체는 렌더링마다 새로 생기므로 의존성에서 제외합니다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedIndex, scrollElement, containerWidth, columnCount]);
+
+  // 정렬 방향이 바뀌면 스크롤을 맨 위로 올립니다.
+  const previousScrollResetKeyRef = useRef(scrollResetKey);
+  useEffect(() => {
+    if (previousScrollResetKeyRef.current === scrollResetKey) return;
+    previousScrollResetKeyRef.current = scrollResetKey;
+    if (!scrollElement) return;
+    virtualizer.scrollToIndex(0, { align: "start" });
+    // virtualizer 객체는 렌더링마다 새로 생기므로 의존성에서 제외합니다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollResetKey, scrollElement]);
 
   // 방향키로 선택을 이동하고, Enter로 선택한 이미지를 엽니다.
   useEffect(() => {

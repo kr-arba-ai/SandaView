@@ -14,6 +14,8 @@ export function useImageFolder() {
   const [folderPath, setFolderPath] = useState<string | null>(null);
   const [images, setImages] = useState<ImageInfo[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  /** 압축 아카이브를 풀어 만든 임시 폴더를 보고 있는지 */
+  const [isArchiveSession, setIsArchiveSession] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -42,14 +44,31 @@ export function useImageFolder() {
     }
   }, []);
 
+  /** 압축 해제 세션 폴더(임시 공간)를 엽니다. 목록(그리드)은 이 폴더를 봅니다. */
+  const openExtractedFolder = useCallback(
+    async (dirPath: string): Promise<ImageInfo[]> => {
+      setIsArchiveSession(true);
+      setSelectedIndex(null);
+      return scanFolder(dirPath);
+    },
+    [scanFolder],
+  );
+
+  /** 이전 압축 세션을 정리합니다. (실제 폴더로 전환할 때) */
+  const discardArchiveSession = useCallback(() => {
+    setIsArchiveSession(false);
+    void invoke("cleanup_archive_sessions").catch(() => undefined);
+  }, []);
+
   /** 네이티브 폴더 선택 다이얼로그를 열고, 고른 폴더를 스캔합니다. */
   const openFolderDialog = useCallback(async () => {
     const selected = await open({ directory: true, multiple: false });
     if (typeof selected === "string") {
+      discardArchiveSession();
       setSelectedIndex(null);
       await scanFolder(selected);
     }
-  }, [scanFolder]);
+  }, [scanFolder, discardArchiveSession]);
 
   /**
    * 드래그앤드롭된 경로를 처리합니다.
@@ -59,6 +78,7 @@ export function useImageFolder() {
    */
   const openDroppedPath = useCallback(
     async (droppedPath: string) => {
+      discardArchiveSession();
       if (isImageFile(droppedPath)) {
         const scannedImages = await scanFolder(parentDirOfFile(droppedPath));
         const droppedIndex = scannedImages.findIndex((image) => image.path === droppedPath);
@@ -68,7 +88,7 @@ export function useImageFolder() {
         await scanFolder(droppedPath);
       }
     },
-    [scanFolder],
+    [scanFolder, discardArchiveSession],
   );
 
   /**
@@ -126,7 +146,8 @@ export function useImageFolder() {
   }, []);
 
   useEffect(() => {
-    if (!folderPath) {
+    if (!folderPath || isArchiveSession) {
+      // 압축 세션 폴더는 감시하지 않습니다. (추출 중 재스캔 루프 방지)
       void invoke("set_watched_folder", { root: null }).catch(() => undefined);
       return undefined;
     }
@@ -180,7 +201,7 @@ export function useImageFolder() {
         refreshTimerRef.current = null;
       }
     };
-  }, [folderPath, scanFolder, selectedImage, selectedIndex]);
+  }, [folderPath, scanFolder, selectedImage, selectedIndex, isArchiveSession]);
 
   return {
     folderPath,
@@ -189,10 +210,12 @@ export function useImageFolder() {
     selectedImage,
     isLoading,
     errorMessage,
+    isArchiveSession,
     setSelectedIndex,
     openFolderDialog,
     openImageFileDialog,
     openDroppedPath,
+    openExtractedFolder,
     closeViewer,
     removeImage,
   };

@@ -1,3 +1,6 @@
+use tauri::Manager;
+
+mod archive;
 mod asset_protocol;
 mod clipboard;
 mod commands;
@@ -21,8 +24,15 @@ pub fn run() {
 
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.restore_state(tauri_plugin_window_state::StateFlags::all());
+                // Windows에서는 네이티브 제목표시줄을 없앱니다. (macOS는 기본 타이틀바 유지)
+                #[cfg(windows)]
+                {
+                    let _ = window.set_decorations(false);
+                }
                 let _ = window.show();
             }
+            // 이전 실행에서 남은 압축 세션 폴더를 정리합니다.
+            archive::cleanup_stale_sessions(app.handle());
             Ok(())
         })
         .manage(open_file::PendingOpenFile(std::sync::Mutex::new(None)))
@@ -35,7 +45,15 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // 창 위치/크기/최대화 상태를 저장해 재실행 때 복원합니다.
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                archive::cleanup_stale_sessions(window.app_handle());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
+            archive::extract_archive,
+            archive::cancel_archive_extraction,
+            archive::cleanup_archive_sessions,
             commands::scan_images,
             commands::get_thumbnail,
             commands::clear_thumbnail_cache,
@@ -66,7 +84,9 @@ pub fn run() {
             if let tauri::RunEvent::Opened { urls } = event {
                 for url in urls {
                     if let Ok(path) = url.to_file_path() {
-                        if crate::scanner::is_image_path(&path) {
+                        if crate::scanner::is_image_path(&path)
+                            || archive::is_archive_path(&path)
+                        {
                             open_file::queue_open_file(
                                 app_handle,
                                 path.to_string_lossy().into_owned(),

@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { open as openNativeDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import ThumbnailGrid from "./components/ThumbnailGrid";
 import BookmarkPanel from "./components/BookmarkPanel";
 import ConfirmModal from "./components/ConfirmModal";
 import Viewer from "./components/Viewer";
 import CenterToast from "./components/CenterToast";
+import ArchiveExtractModal, {
+  type ExtractProgress,
+} from "./components/ArchiveExtractModal";
+import { ARCHIVE_EXTENSIONS, isArchiveFile } from "./lib/imageFiles";
 import ExtensionStatusButton from "./components/ExtensionStatusButton";
 import { useImageFolder } from "./hooks/useImageFolder";
 import { useBookmarks, type BookmarkWithMissing } from "./hooks/useBookmarks";
@@ -26,6 +32,8 @@ import "./App.css";
  * 폴더 탐색 상태는 useImageFolder 훅이, 드래그앤드롭 연결은
  * useDragAndDropPaths 훅이 담당하고, 이 컴포넌트는 화면 조립만 합니다.
  */
+const IS_WINDOWS = /Windows/.test(navigator.userAgent);
+
 export default function App() {
   const {
     folderPath,
@@ -38,6 +46,8 @@ export default function App() {
     openFolderDialog,
     openImageFileDialog,
     openDroppedPath,
+    openExtractedFolder,
+    isArchiveSession,
     closeViewer,
     removeImage,
   } = useImageFolder();
@@ -62,6 +72,13 @@ export default function App() {
     moveFolder,
   } = useBookmarks();
 
+  const [archivePasswordPrompt, setArchivePasswordPrompt] = useState<{
+    path: string;
+    invalid: boolean;
+  } | null>(null);
+  const [archivePasswordInput, setArchivePasswordInput] = useState("");
+  /** 목록(및 뷰어) 표시 순서를 뒤집는지 (모든 폴더에 적용되는 정렬 방향) */
+  const [isReversedOrder, setIsReversedOrder] = useState(false);
   const [isBookmarkPanelOpen, setIsBookmarkPanelOpen] = useState(false);
   const [onlyBookmarks, setOnlyBookmarks] = useState(false);
   const [showClearThumbnailConfirm, setShowClearThumbnailConfirm] = useState(false);
@@ -88,7 +105,13 @@ export default function App() {
   // 목록 화면에서는 "ESC 종료" 체크와 관계없이 Esc를 누르면 앱을 종료합니다.
   // 뷰어가 열려 있을 때는 뷰어 쪽 ESC 처리(종료 또는 목록 복귀)를 따릅니다.
   useEffect(() => {
-    if (selectedImage || pendingUnbookmarkPath || showClearThumbnailConfirm) return undefined;
+    if (
+      selectedImage ||
+      pendingUnbookmarkPath ||
+      showClearThumbnailConfirm ||
+      archivePasswordPrompt
+    )
+      return undefined;
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") exitApp();
@@ -96,7 +119,7 @@ export default function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedImage, pendingUnbookmarkPath, showClearThumbnailConfirm]);
+  }, [selectedImage, pendingUnbookmarkPath, showClearThumbnailConfirm, archivePasswordPrompt]);
 
   // 토스트는 App에서 관리합니다. 이미지를 넘길 때 뷰어가 새로 마운트돼도
   // "첫 번째/마지막 이미지 입니다" 같은 알림이 사라지지 않기 위함입니다.
@@ -112,6 +135,98 @@ export default function App() {
     const timer = window.setTimeout(() => setToast(null), 1600);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  /* --- 압축파일 열기 (임시 폴더에 풀고 목록을 엽니다) --- */
+  const [extractProgress, setExtractProgress] = useState<ExtractProgress | null>(null);
+
+  useEffect(() => {
+    let isDisposed = false;
+    let removeListener: (() => void) | undefined;
+    void listen<ExtractProgress>("archive-extract-progress", (event) => {
+      setExtractProgress(event.payload);
+    })
+      .then((unlisten) => {
+        if (isDisposed) unlisten();
+        else removeListener = unlisten;
+      })
+      .catch(() => undefined);
+    return () => {
+      isDisposed = true;
+      removeListener?.();
+    };
+  }, []);
+
+  const basenameOf = useCallback((path: string) => {
+    return path.split(/[\\/]/).pop() ?? path;
+  }, []);
+
+  const openArchive = useCallback(
+    async (archivePath: string, password?: string) => {
+      setExtractProgress({
+        archiveName: basenameOf(archivePath),
+        current: "준비 중…",
+        done: 0,
+        total: 0,
+        doneBytes: 0,
+        totalBytes: 0,
+        percent: null,
+      });
+      try {
+        const dir = await invoke<string>("extract_archive", {
+          path: archivePath,
+          password: password ?? null,
+        });
+        const scanned = await openExtractedFolder(dir);
+        showToastMessage(`압축파일 열기 완료 — 이미지 ${scanned.length}장`);
+      } catch (error) {
+        const message = String(error);
+        if (
+          message.includes("ARCHIVE_PASSWORD_REQUIRED") ||
+          message.includes("ARCHIVE_PASSWORD_INVALID")
+        ) {
+          setArchivePasswordInput("");
+          setArchivePasswordPrompt({
+            path: archivePath,
+            invalid: message.includes("ARCHIVE_PASSWORD_INVALID"),
+          });
+        } else if (message.includes("ARCHIVE_CANCELLED")) {
+          showToastMessage("압축 해제가 취소되었습니다");
+        } else {
+          showToastMessage(`압축파일을 열지 못했습니다: ${message}`);
+        }
+      } finally {
+        setExtractProgress(null);
+      }
+    },
+    [basenameOf, openExtractedFolder, showToastMessage],
+  );
+
+  const cancelArchiveExtraction = useCallback(() => {
+    void invoke("cancel_archive_extraction").catch(() => undefined);
+  }, []);
+
+  const openArchiveFileDialog = useCallback(async () => {
+    const selected = await openNativeDialog({
+      directory: false,
+      multiple: false,
+      filters: [{ name: "압축파일", extensions: [...ARCHIVE_EXTENSIONS] }],
+    });
+    if (typeof selected === "string") {
+      void openArchive(selected);
+    }
+  }, [openArchive]);
+
+  /** 파일/폴더/압축 경로를 종류에 맞게 엽니다. (드래그앤드롭·파일 연결 공용) */
+  const handlePathOpen = useCallback(
+    (path: string) => {
+      if (isArchiveFile(path)) {
+        void openArchive(path);
+      } else {
+        void openDroppedPath(path);
+      }
+    },
+    [openArchive, openDroppedPath],
+  );
 
   // 확장자 연결 상태: 완전히 연결돼 있으면 버튼을 숨깁니다.
   // 연결돼 있지 않으면 버튼을 표시하고, 클릭하면 Windows 기본 앱 설정 창을 엽니다.
@@ -176,9 +291,35 @@ export default function App() {
     [images],
   );
 
+  /** 역방향 정렬이면 뒤집힌 표시 순서입니다. (모든 목록에 적용, 그리드·뷰어 공용) */
+  const displayImages = useMemo(
+    () => (isReversedOrder ? [...images].reverse() : images),
+    [images, isReversedOrder],
+  );
+
   const visibleImages = useMemo(
-    () => (onlyBookmarks ? images.filter((image) => isBookmarked(image.path)) : images),
-    [images, onlyBookmarks, isBookmarked],
+    () =>
+      onlyBookmarks
+        ? displayImages.filter((image) => isBookmarked(image.path))
+        : displayImages,
+    [displayImages, onlyBookmarks, isBookmarked],
+  );
+
+  /** 정렬 방향을 바꿀 때 그리드 선택을 풀어 스크롤이 따라가지 않게 합니다. */
+  const handleSortDirectionChange = useCallback((reversed: boolean) => {
+    setIsReversedOrder(reversed);
+    setSelectedGridPath(null);
+  }, []);
+
+  /** 뷰어의 표시 순서 인덱스를 실제 목록 인덱스로 바꿉니다. */
+  const handleViewerNavigate = useCallback(
+    (displayIndex: number) => {
+      const target = displayImages[displayIndex];
+      if (!target) return;
+      const originalIndex = images.findIndex((image) => image.path === target.path);
+      if (originalIndex >= 0) setSelectedIndex(originalIndex);
+    },
+    [displayImages, images],
   );
 
   // 폴더 내용이 바뀔 때마다 북마크 파일 존재 여부를 맞춥니다.
@@ -229,19 +370,78 @@ export default function App() {
     ? (pendingUnbookmarkPath.split(/[\\/]/).pop() ?? pendingUnbookmarkPath)
     : null;
 
-  useDragAndDropPaths(openDroppedPath);
-  useExternalOpenEvents(openDroppedPath);
+  const archiveModals = (
+    <>
+      <ArchiveExtractModal
+        progress={extractProgress}
+        onCancel={cancelArchiveExtraction}
+      />
+      {archivePasswordPrompt ? (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setArchivePasswordPrompt(null);
+            }
+          }}
+        >
+          <div className="modal" role="dialog" aria-modal="true" aria-label="압축 비밀번호">
+            <h2>압축 비밀번호</h2>
+            <p className="modal-name">{basenameOf(archivePasswordPrompt.path)}</p>
+            <p>
+              {archivePasswordPrompt.invalid
+                ? "비밀번호가 올바르지 않습니다. 다시 입력하세요."
+                : "암호가 걸린 압축파일입니다. 비밀번호를 입력하세요."}
+            </p>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const promptPath = archivePasswordPrompt.path;
+                const promptPassword = archivePasswordInput;
+                setArchivePasswordPrompt(null);
+                void openArchive(promptPath, promptPassword);
+              }}
+            >
+              <input
+                className="password-input"
+                type="password"
+                value={archivePasswordInput}
+                autoFocus
+                placeholder="비밀번호"
+                onChange={(event) => setArchivePasswordInput(event.currentTarget.value)}
+              />
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  onClick={() => setArchivePasswordPrompt(null)}
+                >
+                  취소
+                </button>
+                <button type="submit" className="primary">
+                  열기
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+
+  useDragAndDropPaths(handlePathOpen);
+  useExternalOpenEvents(handlePathOpen);
 
   if (selectedImage && selectedIndex !== null) {
     return (
       <>
         <Viewer
           key={selectedImage.path}
-          images={images}
-          index={selectedIndex}
+          images={displayImages}
+          index={displayImages.findIndex((image) => image.path === selectedImage.path)}
           onClose={handleCloseViewer}
-          onNavigate={setSelectedIndex}
+          onNavigate={handleViewerNavigate}
           onDeleted={removeImage}
+          isArchiveSession={isArchiveSession}
           isBookmarked={isBookmarked(selectedImage.path)}
           onToggleBookmark={handleToggleBookmark}
           showToastMessage={showToastMessage}
@@ -260,6 +460,7 @@ export default function App() {
           onCancel={cancelUnbookmark}
           onConfirm={handleConfirmUnbookmark}
         />
+        {archiveModals}
         <CenterToast text={toast?.text ?? null} />
       </>
     );
@@ -281,7 +482,10 @@ export default function App() {
         }
       }}
     >
-      <header className="toolbar">
+      <header
+        className="toolbar"
+        {...(IS_WINDOWS ? { "data-tauri-drag-region": "deep" } : {})}
+      >
         <div className="brand">
           <img className="brand-icon" src={appIconUrl} alt="" />
           <span className="brand-name">Sanda View</span>
@@ -289,11 +493,37 @@ export default function App() {
         <button type="button" onClick={openImageFileDialog}>
           파일 열기
         </button>
+        <button type="button" onClick={openArchiveFileDialog}>
+          압축파일 열기
+        </button>
         <button type="button" className="primary" onClick={openFolderDialog}>
           폴더 열기
         </button>
         <span className="toolbar-status">{statusText}</span>
         <div className="toolbar-right">
+          {folderPath ? (
+            <div
+              className="fit-group"
+              role="group"
+              aria-label="목록 정렬 방향"
+              title="목록(및 뷰어) 표시 순서"
+            >
+            <button
+              type="button"
+              className={!isReversedOrder ? "active" : undefined}
+              onClick={() => handleSortDirectionChange(false)}
+            >
+              순방향
+            </button>
+            <button
+              type="button"
+              className={isReversedOrder ? "active" : undefined}
+              onClick={() => handleSortDirectionChange(true)}
+            >
+              역방향
+            </button>
+            </div>
+          ) : null}
           {images.length > 0 ? (
             <label className="topbar-hide-toggle" title="북마크한 이미지만 보여줍니다">
               <input
@@ -318,16 +548,20 @@ export default function App() {
             title={extensionStatusTitle}
             onClick={handleExtensionAssociationClick}
           />
-          <span className="toolbar-separator" />
-          <button
-            type="button"
-            className="thumbnail-clear-button"
-            onClick={() => setShowClearThumbnailConfirm(true)}
-            disabled={isClearingThumbnailCache}
-            title="썸네일 캐시 파일을 모두 지웁니다"
-          >
-            썸네일 지우기
-          </button>
+          {folderPath ? (
+            <>
+              <span className="toolbar-separator" />
+              <button
+                type="button"
+                className="thumbnail-clear-button"
+                onClick={() => setShowClearThumbnailConfirm(true)}
+                disabled={isClearingThumbnailCache}
+                title="썸네일 캐시 파일을 모두 지웁니다"
+              >
+                썸네일 지우기
+              </button>
+            </>
+          ) : null}
         </div>
       </header>
 
@@ -341,6 +575,7 @@ export default function App() {
           visibleImages.length > 0 ? (
             <ThumbnailGrid
               images={visibleImages}
+              scrollResetKey={isReversedOrder ? "reversed" : "forward"}
               thumbnailCacheVersion={thumbnailCacheVersion}
               selectedPath={selectedGridPath}
               onSelect={setSelectedGridPath}
@@ -377,6 +612,9 @@ export default function App() {
               </button>
               <button type="button" className="primary large" onClick={openFolderDialog}>
                 폴더 열기
+              </button>
+              <button type="button" className="large" onClick={openArchiveFileDialog}>
+                압축파일 열기
               </button>
             </div>
           </div>
@@ -425,6 +663,7 @@ export default function App() {
         onCancel={() => setShowClearThumbnailConfirm(false)}
         onConfirm={handleConfirmClearThumbnail}
       />
+      {archiveModals}
 
       <CenterToast text={toast?.text ?? null} />
     </div>

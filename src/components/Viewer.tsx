@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -28,13 +29,28 @@ import {
   loadEscapeExitsApp,
   loadHideTopBar,
   loadLastFitMode,
+  loadPageMode,
+  loadPagePairOffset,
+  loadPageReverseOrder,
+  loadPageViewerEnabled,
   loadShowInfoBar,
   loadShowNavigator,
+  loadSplitOffset,
+  loadSpreadAspectRatio,
+  loadWideSpreadAloneInDouble,
   saveEscapeExitsApp,
   saveHideTopBar,
   saveLastFitMode,
+  savePageMode,
+  savePagePairOffset,
+  savePageReverseOrder,
+  savePageViewerEnabled,
   saveShowInfoBar,
   saveShowNavigator,
+  saveSplitOffset,
+  saveSpreadAspectRatio,
+  saveWideSpreadAloneInDouble,
+  type PageMode,
 } from "../lib/viewerSettings";
 import ViewerToolbar from "./ViewerToolbar";
 import { exitApp } from "../lib/exitApp";
@@ -59,6 +75,109 @@ function clampPanValue(value: number, maxPan: number): number {
   return Math.min(maxPan, Math.max(-maxPan, value));
 }
 
+/** 페이지 모드에서 화면에 표시하는 단위입니다. (파일 한 장 또는 크게 자른 반쪽) */
+interface PageUnit {
+  fileIndex: number;
+  half: "left" | "right" | null;
+  /** 가로÷세로 비율이 인식 임계값보다 큰 넓은 이미지인지 */
+  wide: boolean;
+}
+
+function isSpreadImage(image: ImageInfo, ratio: number): boolean {
+  return (
+    image.width !== null &&
+    image.height !== null &&
+    image.width > image.height * ratio
+  );
+}
+
+/**
+ * 표시 단위를 만듭니다.
+ * - 뷰어 모드 ON + 한장 보기: 넓은 스프레드는 좌/우 반쪽으로 자릅니다.
+ * - 그 외: 파일 한 장이 한 단위입니다. (두장 보기에서는 자르지 않습니다.)
+ */
+function buildPageUnits(
+  images: ImageInfo[],
+  viewerModeEnabled: boolean,
+  mode: PageMode,
+  spreadRatio: number,
+): PageUnit[] {
+  const units: PageUnit[] = [];
+  images.forEach((image, fileIndex) => {
+    const wide = isSpreadImage(image, spreadRatio);
+    if (viewerModeEnabled && mode === "single" && wide) {
+      units.push(
+        { fileIndex, half: "left", wide: false },
+        { fileIndex, half: "right", wide: false },
+      );
+    } else {
+      units.push({ fileIndex, half: null, wide });
+    }
+  });
+  return units;
+}
+
+/** 한장 보기 순서입니다. 역순이면 자른 반쪽의 순서가 뒤집힙니다. */
+function buildSingleSequence(
+  units: PageUnit[],
+  viewerModeEnabled: boolean,
+  reverseOrder: boolean,
+): PageUnit[] {
+  if (!viewerModeEnabled || !reverseOrder) return units;
+  const sequence: PageUnit[] = [];
+  for (let i = 0; i < units.length; i += 1) {
+    const unit = units[i];
+    const next = units[i + 1];
+    if (
+      unit.half === "left" &&
+      next?.half === "right" &&
+      next.fileIndex === unit.fileIndex
+    ) {
+      sequence.push(next, unit);
+      i += 1;
+    } else {
+      sequence.push(unit);
+    }
+  }
+  return sequence;
+}
+
+/**
+ * 두장 보기 쌍을 만듭니다.
+ * - 짝 오프셋 1이면 첫 장이 단독으로 시작합니다.
+ * - 넓은 스프레드 단독 표시가 켜져 있으면 넓은 이미지는 자르지 않고
+ *   다음 장과 붙이지 않은 채 단독으로 표시합니다.
+ */
+function buildDoublePairs(
+  units: PageUnit[],
+  pairOffset: number,
+  wideSpreadAlone: boolean,
+): PageUnit[][] {
+  const pairs: PageUnit[][] = [];
+  let i = 0;
+  if (pairOffset === 1 && units.length > 0) {
+    pairs.push([units[0]]);
+    i = 1;
+  }
+  while (i < units.length) {
+    const unit = units[i];
+    if (wideSpreadAlone && unit.wide) {
+      pairs.push([unit]);
+      i += 1;
+      continue;
+    }
+    const next = units[i + 1];
+    if (next && !(wideSpreadAlone && next.wide)) {
+      pairs.push([unit, next]);
+      i += 2;
+    } else {
+      pairs.push([unit]);
+      i += 1;
+    }
+  }
+  return pairs;
+}
+
 /**
  * 이미지 뷰어 화면입니다.
  *
@@ -76,6 +195,8 @@ interface ViewerProps {
   onClose: () => void;
   onNavigate: (index: number) => void;
   onDeleted: (path: string) => void;
+  /** 압축 아카이브를 임시 폴더에 푼 세션인지 (삭제/북마크 비활성) */
+  isArchiveSession?: boolean;
   isBookmarked: boolean;
   onToggleBookmark: (path: string) => void;
   showToastMessage: (text: string) => void;
@@ -91,6 +212,7 @@ export default function Viewer({
   onClose,
   onNavigate,
   onDeleted,
+  isArchiveSession = false,
   isBookmarked,
   onToggleBookmark,
   showToastMessage,
@@ -121,10 +243,124 @@ export default function Viewer({
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [hideTopBar, setHideTopBar] = useState<boolean>(() => loadHideTopBar());
   const [isTopBarHovered, setIsTopBarHovered] = useState(false);
+  /** 뷰어 모드 메뉴가 열려 있으면 상단바를 계속 보여줍니다. */
+  const [isViewerModeMenuPinned, setIsViewerModeMenuPinned] = useState(false);
   const [showInfoBar, setShowInfoBar] = useState<boolean>(() => loadShowInfoBar());
   const [showNavigator, setShowNavigator] = useState<boolean>(() => loadShowNavigator());
   const [escapeExitsApp, setEscapeExitsApp] = useState<boolean>(() => loadEscapeExitsApp());
   const [topBarHeight, setTopBarHeight] = useState(54);
+
+  /* 페이지 보기(뷰어 모드) 설정 */
+  const [viewerModeEnabled, setViewerModeEnabledState] = useState<boolean>(() =>
+    loadPageViewerEnabled(),
+  );
+  const [pageMode, setPageModeState] = useState<PageMode>(() => loadPageMode());
+  const [pairOffset, setPairOffsetState] = useState<number>(() => loadPagePairOffset());
+  const [reverseOrder, setReverseOrderState] = useState<boolean>(() =>
+    loadPageReverseOrder(),
+  );
+  const [wideSpreadAloneInDouble, setWideSpreadAloneState] = useState<boolean>(() =>
+    loadWideSpreadAloneInDouble(),
+  );
+  const [splitOffset, setSplitOffsetState] = useState<number>(() => loadSplitOffset());
+  const [spreadRatio, setSpreadRatioState] = useState<number>(() =>
+    loadSpreadAspectRatio(),
+  );
+  const [pageZoom, setPageZoom] = useState(1);
+
+  const setViewerModeEnabled = useCallback((enabled: boolean) => {
+    setViewerModeEnabledState(enabled);
+    savePageViewerEnabled(enabled);
+  }, []);
+  const setPageMode = useCallback((mode: PageMode) => {
+    setPageModeState(mode);
+    savePageMode(mode);
+  }, []);
+  const setPairOffset = useCallback((offset: number) => {
+    setPairOffsetState(offset);
+    savePagePairOffset(offset);
+  }, []);
+  const setReverseOrder = useCallback((reversed: boolean) => {
+    setReverseOrderState(reversed);
+    savePageReverseOrder(reversed);
+  }, []);
+  const setWideSpreadAloneInDouble = useCallback((alone: boolean) => {
+    setWideSpreadAloneState(alone);
+    saveWideSpreadAloneInDouble(alone);
+  }, []);
+  const setSplitOffset = useCallback((offset: number) => {
+    setSplitOffsetState(offset);
+    saveSplitOffset(offset);
+  }, []);
+  const setSpreadRatio = useCallback((ratio: number) => {
+    setSpreadRatioState(ratio);
+    saveSpreadAspectRatio(ratio);
+  }, []);
+
+  const pageUnits = useMemo(
+    () => buildPageUnits(images, viewerModeEnabled, pageMode, spreadRatio),
+    [images, viewerModeEnabled, pageMode, spreadRatio],
+  );
+  const singleSequence = useMemo(
+    () => buildSingleSequence(pageUnits, viewerModeEnabled, reverseOrder),
+    [pageUnits, viewerModeEnabled, reverseOrder],
+  );
+  const doublePairs = useMemo(
+    () => buildDoublePairs(pageUnits, pairOffset, wideSpreadAloneInDouble),
+    [pageUnits, pairOffset, wideSpreadAloneInDouble],
+  );
+  const isDoubleView = viewerModeEnabled && pageMode === "double";
+
+  const [unitCursor, setUnitCursor] = useState<number>(() => {
+    const found = singleSequence.findIndex((unit) => unit.fileIndex === index);
+    return found >= 0 ? found : 0;
+  });
+  const [pairCursor, setPairCursor] = useState<number>(() => {
+    const found = doublePairs.findIndex((pair) =>
+      pair.some((unit) => unit.fileIndex === index),
+    );
+    return found >= 0 ? found : 0;
+  });
+
+  // 모드 설정을 바꾸면 지금 보고 있는 파일을 새 순서/짝에서 찾아 맞춥니다.
+  useEffect(() => {
+    if (!viewerModeEnabled) return;
+    if (isDoubleView) {
+      const found = doublePairs.findIndex((pair) =>
+        pair.some((unit) => unit.fileIndex === index),
+      );
+      if (found >= 0) setPairCursor(found);
+    } else {
+      const found = singleSequence.findIndex((unit) => unit.fileIndex === index);
+      if (found >= 0) setUnitCursor(found);
+    }
+    // index는 설정 변경 시점의 현재 파일을 가리킵니다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    viewerModeEnabled,
+    pageMode,
+    pairOffset,
+    reverseOrder,
+    spreadRatio,
+    wideSpreadAloneInDouble,
+    index,
+  ]);
+
+  const clampedUnitCursor = Math.min(
+    unitCursor,
+    Math.max(0, singleSequence.length - 1),
+  );
+  const clampedPairCursor = Math.min(
+    pairCursor,
+    Math.max(0, doublePairs.length - 1),
+  );
+  const currentUnits: PageUnit[] = !viewerModeEnabled
+    ? []
+    : isDoubleView
+      ? (doublePairs[clampedPairCursor] ?? [])
+      : singleSequence[clampedUnitCursor]
+        ? [singleSequence[clampedUnitCursor]]
+        : [];
 
   // 다른 이미지로 넘어가면 줌/회전/팬 상태를 기본값으로 되돌립니다.
   // 맞춤 모드는 마지막으로 선택한 모드를 불러와 적용합니다.
@@ -139,6 +375,7 @@ export default function Viewer({
     );
     setFitMode(loadLastFitMode());
     setZoom(1);
+    setPageZoom(1);
     setRotationDegrees(0);
     setOffset({ x: 0, y: 0 });
     // `image`와 `images`는 currentImagePath에서 파생되므로 경로 변경 시점에만 실행합니다.
@@ -188,6 +425,11 @@ export default function Viewer({
   const effectiveZoom = fitMode ? (fitScale ?? 1) : zoom;
   const maxPan = computeMaxPan(stageSize, naturalSize, rotationDegrees, effectiveZoom);
   const zoomLabel = fitMode ? FIT_LABEL[fitMode] : `${Math.round(effectiveZoom * 100)}%`;
+  const toolbarZoomLabel = viewerModeEnabled
+    ? fitMode
+      ? FIT_LABEL[fitMode]
+      : `${Math.round(pageZoom * 100)}%`
+    : zoomLabel;
 
   // 상단바가 내려올 때 미니맵을 그만큼 아래로 옮기기 위한 높이를 측정합니다.
   useLayoutEffect(() => {
@@ -216,39 +458,189 @@ export default function Viewer({
   // 순환해서 첫/마지막 이미지에 닿으면 그 사실을 토스트로 알립니다.
   const showPreviousImage = useCallback(() => {
     if (images.length === 0) return;
-    if (index <= 0) {
-      showToastMessage("마지막 이미지 입니다");
-      onNavigate(images.length - 1);
+    if (!viewerModeEnabled) {
+      if (index <= 0) {
+        showToastMessage("마지막 이미지 입니다");
+        onNavigate(images.length - 1);
+        return;
+      }
+      onNavigate(index - 1);
       return;
     }
-    onNavigate(index - 1);
-  }, [images.length, index, onNavigate, showToastMessage]);
+    if (isDoubleView) {
+      if (doublePairs.length === 0) return;
+      if (clampedPairCursor <= 0) {
+        showToastMessage("마지막 이미지 입니다");
+        const target = doublePairs.length - 1;
+        setPairCursor(target);
+        const targetFile = doublePairs[target][0]?.fileIndex;
+        if (targetFile !== undefined && targetFile !== index) onNavigate(targetFile);
+        return;
+      }
+      const nextPair = clampedPairCursor - 1;
+      setPairCursor(nextPair);
+      const targetFile = doublePairs[nextPair][0]?.fileIndex;
+      if (targetFile !== undefined && targetFile !== index) onNavigate(targetFile);
+      return;
+    }
+    if (singleSequence.length === 0) return;
+    if (clampedUnitCursor <= 0) {
+      showToastMessage("마지막 이미지 입니다");
+      const target = singleSequence.length - 1;
+      setUnitCursor(target);
+      const targetFile = singleSequence[target].fileIndex;
+      if (targetFile !== index) onNavigate(targetFile);
+      return;
+    }
+    const nextUnit = clampedUnitCursor - 1;
+    setUnitCursor(nextUnit);
+    const targetFile = singleSequence[nextUnit].fileIndex;
+    if (targetFile !== index) onNavigate(targetFile);
+  }, [
+    images.length,
+    index,
+    onNavigate,
+    showToastMessage,
+    viewerModeEnabled,
+    isDoubleView,
+    clampedPairCursor,
+    clampedUnitCursor,
+    doublePairs,
+    singleSequence,
+  ]);
 
   const showNextImage = useCallback(() => {
     if (images.length === 0) return;
-    if (index >= images.length - 1) {
+    if (!viewerModeEnabled) {
+      if (index >= images.length - 1) {
+        showToastMessage("첫 번째 이미지 입니다");
+        onNavigate(0);
+        return;
+      }
+      onNavigate(index + 1);
+      return;
+    }
+    if (isDoubleView) {
+      if (doublePairs.length === 0) return;
+      if (clampedPairCursor >= doublePairs.length - 1) {
+        showToastMessage("첫 번째 이미지 입니다");
+        setPairCursor(0);
+        const targetFile = doublePairs[0][0]?.fileIndex;
+        if (targetFile !== undefined && targetFile !== index) onNavigate(targetFile);
+        return;
+      }
+      const nextPair = clampedPairCursor + 1;
+      setPairCursor(nextPair);
+      const targetFile = doublePairs[nextPair][0]?.fileIndex;
+      if (targetFile !== undefined && targetFile !== index) onNavigate(targetFile);
+      return;
+    }
+    if (singleSequence.length === 0) return;
+    if (clampedUnitCursor >= singleSequence.length - 1) {
       showToastMessage("첫 번째 이미지 입니다");
+      setUnitCursor(0);
+      const targetFile = singleSequence[0].fileIndex;
+      if (targetFile !== index) onNavigate(targetFile);
+      return;
+    }
+    const nextUnit = clampedUnitCursor + 1;
+    setUnitCursor(nextUnit);
+    const targetFile = singleSequence[nextUnit].fileIndex;
+    if (targetFile !== index) onNavigate(targetFile);
+  }, [
+    images.length,
+    index,
+    onNavigate,
+    showToastMessage,
+    viewerModeEnabled,
+    isDoubleView,
+    clampedPairCursor,
+    clampedUnitCursor,
+    doublePairs,
+    singleSequence,
+  ]);
+
+  const showFirstImage = useCallback(() => {
+    if (images.length === 0) return;
+    if (!viewerModeEnabled) {
+      if (index === 0) {
+        showToastMessage("첫 번째 이미지 입니다");
+        return;
+      }
       onNavigate(0);
       return;
     }
-    onNavigate(index + 1);
-  }, [images.length, index, onNavigate, showToastMessage]);
-
-  const showFirstImage = useCallback(() => {
-    if (images.length === 0 || index === 0) {
+    if (isDoubleView) {
+      if (clampedPairCursor === 0 || doublePairs.length === 0) {
+        showToastMessage("첫 번째 이미지 입니다");
+        return;
+      }
+      setPairCursor(0);
+      const targetFile = doublePairs[0][0]?.fileIndex;
+      if (targetFile !== undefined && targetFile !== index) onNavigate(targetFile);
+      return;
+    }
+    if (clampedUnitCursor === 0 || singleSequence.length === 0) {
       showToastMessage("첫 번째 이미지 입니다");
       return;
     }
-    onNavigate(0);
-  }, [images.length, index, onNavigate, showToastMessage]);
+    setUnitCursor(0);
+    const targetFile = singleSequence[0].fileIndex;
+    if (targetFile !== index) onNavigate(targetFile);
+  }, [
+    images.length,
+    index,
+    onNavigate,
+    showToastMessage,
+    viewerModeEnabled,
+    isDoubleView,
+    clampedPairCursor,
+    clampedUnitCursor,
+    doublePairs,
+    singleSequence,
+  ]);
 
   const showLastImage = useCallback(() => {
-    if (images.length === 0 || index === images.length - 1) {
+    if (images.length === 0) return;
+    if (!viewerModeEnabled) {
+      if (index === images.length - 1) {
+        showToastMessage("마지막 이미지 입니다");
+        return;
+      }
+      onNavigate(images.length - 1);
+      return;
+    }
+    if (isDoubleView) {
+      const lastPair = doublePairs.length - 1;
+      if (clampedPairCursor === lastPair || lastPair < 0) {
+        showToastMessage("마지막 이미지 입니다");
+        return;
+      }
+      setPairCursor(lastPair);
+      const targetFile = doublePairs[lastPair][0]?.fileIndex;
+      if (targetFile !== undefined && targetFile !== index) onNavigate(targetFile);
+      return;
+    }
+    const lastUnit = singleSequence.length - 1;
+    if (clampedUnitCursor === lastUnit || lastUnit < 0) {
       showToastMessage("마지막 이미지 입니다");
       return;
     }
-    onNavigate(images.length - 1);
-  }, [images.length, index, onNavigate, showToastMessage]);
+    setUnitCursor(lastUnit);
+    const targetFile = singleSequence[lastUnit].fileIndex;
+    if (targetFile !== index) onNavigate(targetFile);
+  }, [
+    images.length,
+    index,
+    onNavigate,
+    showToastMessage,
+    viewerModeEnabled,
+    isDoubleView,
+    clampedPairCursor,
+    clampedUnitCursor,
+    doublePairs,
+    singleSequence,
+  ]);
 
   /**
    * 커서 위치를 기준으로 확대/축소합니다.
@@ -257,6 +649,11 @@ export default function Viewer({
    */
   const zoomAtPointer = useCallback(
     (factor: number, clientX: number, clientY: number) => {
+      if (viewerModeEnabled) {
+        setPageZoom((current) => clampZoom(current * factor));
+        setFitMode(null);
+        return;
+      }
       const stageElement = stageRef.current;
       if (!stageElement || !naturalSize) {
         setZoom(clampZoom(effectiveZoom * factor));
@@ -299,7 +696,7 @@ export default function Viewer({
         y: pointerFromStageCenter.y - rotatedNextPoint.y,
       });
     },
-    [effectiveZoom, naturalSize, offset, rotationDegrees],
+    [effectiveZoom, naturalSize, offset, rotationDegrees, viewerModeEnabled],
   );
 
   const { clearVerticalEdgeHold } = useViewerWheel({
@@ -339,6 +736,7 @@ export default function Viewer({
       clearVerticalEdgeHold();
       setFitMode(nextFitMode);
       saveLastFitMode(nextFitMode);
+      setPageZoom(1);
       setOffset({ x: 0, y: 0 });
     },
     [clearVerticalEdgeHold],
@@ -356,10 +754,15 @@ export default function Viewer({
   const zoomByFactor = useCallback(
     (factor: number) => {
       clearVerticalEdgeHold();
+      if (viewerModeEnabled) {
+        setPageZoom((current) => clampZoom(current * factor));
+        setFitMode(null);
+        return;
+      }
       setZoom(clampZoom(effectiveZoom * factor));
       setFitMode(null);
     },
-    [clearVerticalEdgeHold, effectiveZoom],
+    [clearVerticalEdgeHold, effectiveZoom, viewerModeEnabled],
   );
 
   const zoomIn = useCallback(() => zoomByFactor(1.25), [zoomByFactor]);
@@ -391,7 +794,13 @@ export default function Viewer({
     }
   }, [image, showToastMessage]);
 
-  const openDeleteConfirm = useCallback(() => setIsDeleteConfirmOpen(true), []);
+  const openDeleteConfirm = useCallback(() => {
+    if (isArchiveSession) {
+      showToastMessage("압축파일 안의 임시 파일은 삭제할 수 없습니다");
+      return;
+    }
+    setIsDeleteConfirmOpen(true);
+  }, [isArchiveSession, showToastMessage]);
   const cancelDelete = useCallback(() => setIsDeleteConfirmOpen(false), []);
 
   const confirmDelete = useCallback(async () => {
@@ -450,7 +859,12 @@ export default function Viewer({
     onApplyFitMode: applyFitModeFromKeyboard,
     onRotateClockwise: rotateClockwise,
     onToggleBookmarkCurrentImage: () => {
-      if (image) onToggleBookmark(image.path);
+      if (!image) return;
+      if (isArchiveSession) {
+        showToastMessage("압축 세션에서는 북마크를 사용하지 않습니다");
+        return;
+      }
+      onToggleBookmark(image.path);
     },
     onCopyCurrentImage: copyCurrentImage,
     onRequestDelete: openDeleteConfirm,
@@ -531,21 +945,110 @@ export default function Viewer({
     setIsTopBarHovered(pointerY <= revealZonePx);
   }
 
+  function renderPageUnit(unit: PageUnit) {
+    const file = images[unit.fileIndex];
+    if (!file) return null;
+    const src =
+      unit.fileIndex === index && previewSrc
+        ? previewSrc
+        : needsPreviewConversion(file.path)
+          ? null
+          : toSandaAssetUrl(file.path);
+    const key = `${unit.fileIndex}-${unit.half ?? "whole"}`;
+    if (!src) {
+      return (
+        <div key={key} className="page-unit-placeholder">
+          {file.extension.toUpperCase()}
+        </div>
+      );
+    }
+    if (unit.half) {
+      const cutFraction = Math.min(0.9, Math.max(0.1, 0.5 + splitOffset / 100));
+      const frac = unit.half === "left" ? cutFraction : 1 - cutFraction;
+      const aspect =
+        file.width && file.height ? (file.width * frac) / file.height : undefined;
+      const leftOffset =
+        unit.half === "left" ? "0%" : `-${(cutFraction / frac) * 100}%`;
+      const fitWidth = fitMode === "width";
+      return (
+        <div
+          key={key}
+          className="page-unit half"
+          style={
+            fitWidth
+              ? { width: "100%", aspectRatio: aspect ? String(aspect) : undefined }
+              : { height: "100%", aspectRatio: aspect ? String(aspect) : undefined }
+          }
+        >
+          <img
+            className="page-half-img"
+            src={src}
+            alt={file.name}
+            draggable={false}
+            style={
+              fitWidth
+                ? { width: `${100 / frac}%`, height: "auto", left: leftOffset }
+                : { height: "100%", left: leftOffset }
+            }
+          />
+        </div>
+      );
+    }
+    return (
+      <img
+        key={key}
+        className="page-unit-img"
+        src={src}
+        alt={file.name}
+        draggable={false}
+      />
+    );
+  }
+
+  function handlePageModeDoubleClick() {
+    if (fitMode) {
+      setFitMode(null);
+      setPageZoom(1);
+    } else {
+      applyFitMode(loadLastFitMode());
+    }
+  }
+
+  const toolbarFileName =
+    currentUnits[0] !== undefined
+      ? (images[currentUnits[0].fileIndex]?.name ?? image.name)
+      : image.name;
+
   return (
     <div
       className={`viewer${hideTopBar ? " auto-hide-topbar" : ""}${
-        isTopBarHovered ? " topbar-visible" : ""
+        isTopBarHovered || isViewerModeMenuPinned ? " topbar-visible" : ""
       }`}
       onMouseMove={handleViewerMouseMove}
-      onMouseLeave={() => setIsTopBarHovered(false)}
+      onMouseLeave={() => {
+        setIsTopBarHovered(false);
+        setIsViewerModeMenuPinned(false);
+      }}
       onPointerDown={handleSideButtonPointerDown}
       style={{ "--topbar-height": `${topBarHeight}px` } as CSSProperties}
     >
       <ViewerToolbar
-        fileName={image.name}
-        currentIndex={index}
-        totalCount={images.length}
-        zoomLabel={zoomLabel}
+        fileName={viewerModeEnabled ? toolbarFileName : image.name}
+        currentIndex={
+          viewerModeEnabled
+            ? isDoubleView
+              ? clampedPairCursor
+              : clampedUnitCursor
+            : index
+        }
+        totalCount={
+          viewerModeEnabled
+            ? isDoubleView
+              ? doublePairs.length
+              : singleSequence.length
+            : images.length
+        }
+        zoomLabel={toolbarZoomLabel}
         fitMode={fitMode}
         onZoomIn={zoomIn}
         onZoomOut={zoomOut}
@@ -553,6 +1056,7 @@ export default function Viewer({
         onRotateClockwise={rotateClockwise}
         isBookmarked={isBookmarked}
         onToggleBookmark={() => onToggleBookmark(image.path)}
+        bookmarkDisabled={isArchiveSession}
         onClose={onClose}
         hideTopBar={hideTopBar}
         onHideTopBarChange={toggleHideTopBar}
@@ -564,10 +1068,49 @@ export default function Viewer({
         extensionStatusLabel={extensionStatusLabel}
         extensionStatusTitle={extensionStatusTitle}
         onExtensionAssociationClick={onExtensionAssociationClick}
+        onViewerModeMenuOpenChange={setIsViewerModeMenuPinned}
+        viewerModeEnabled={viewerModeEnabled}
+        onViewerModeEnabledChange={setViewerModeEnabled}
+        pageMode={pageMode}
+        onPageModeChange={setPageMode}
+        pairOffset={pairOffset}
+        onPairOffsetChange={setPairOffset}
+        reverseOrder={reverseOrder}
+        onReverseOrderChange={setReverseOrder}
+        wideSpreadAloneInDouble={wideSpreadAloneInDouble}
+        onWideSpreadAloneInDoubleChange={setWideSpreadAloneInDouble}
+        splitOffset={splitOffset}
+        onSplitOffsetChange={setSplitOffset}
+        spreadRatio={spreadRatio}
+        onSpreadRatioChange={setSpreadRatio}
       />
 
       <div className="viewer-stage" ref={stageRef}>
-        {previewSrc ? (
+        {viewerModeEnabled ? (
+          <>
+            <div
+              className="page-nav-zone left"
+              onClick={() =>
+                reverseOrder ? showNextImage() : showPreviousImage()
+              }
+            />
+            <div
+              className="page-nav-zone right"
+              onClick={() =>
+                reverseOrder ? showPreviousImage() : showNextImage()
+              }
+            />
+            <div
+              className={`page-mode-stage${isDoubleView ? " double" : " single"}${fitMode === "width" ? " fit-width" : ""}${isDoubleView && currentUnits.length === 1 ? " single-alone" : ""}`}
+              style={{
+                transform: `scale(${pageZoom}) rotate(${rotationDegrees}deg)`,
+              }}
+              onDoubleClick={handlePageModeDoubleClick}
+            >
+              {currentUnits.map((unit) => renderPageUnit(unit))}
+            </div>
+          </>
+        ) : previewSrc ? (
           <img
             className="viewer-img"
             src={previewSrc}
@@ -589,7 +1132,7 @@ export default function Viewer({
         ) : (
           <div className="viewer-preview-placeholder">{image.extension.toUpperCase()}</div>
         )}
-        {showNavigator && (
+        {showNavigator && !viewerModeEnabled && (
           <ImageNavigator
             imageSrc={previewSrc ?? toSandaAssetUrl(image.path)}
             naturalSize={naturalSize}

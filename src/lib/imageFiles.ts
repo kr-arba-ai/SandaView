@@ -85,6 +85,34 @@ export function needsPreviewConversion(filePath: string): boolean {
   return (PREVIEW_CONVERSION_EXTENSIONS as readonly string[]).includes(getFileExtension(filePath));
 }
 
+/**
+ * 열 수 있는 압축파일 확장자입니다.
+ * ZIP/CBZ(암호화 포함), 7Z/CB7, TAR 계열을 지원합니다. (RAR/CBR·분할 압축은 제외)
+ */
+export const ARCHIVE_EXTENSIONS = [
+  "zip",
+  "cbz",
+  "zipx",
+  "7z",
+  "cb7",
+  "tar",
+  "tgz",
+  "txz",
+  "tzst",
+  "tbz2",
+  "tbz",
+  "gz",
+  "xz",
+  "zst",
+  "bz2",
+] as const;
+
+/** 파일 경로가 지원하는 압축파일 확장자로 끝나는지 알려줍니다. */
+export function isArchiveFile(filePath: string): boolean {
+  const extension = getFileExtension(filePath);
+  return (ARCHIVE_EXTENSIONS as readonly string[]).includes(extension);
+}
+
 /** 파일 경로가 지원하는 이미지 확장자로 끝나는지 알려줍니다. */
 export function isImageFile(filePath: string): boolean {
   const extension = filePath.split(".").pop()?.toLowerCase() ?? "";

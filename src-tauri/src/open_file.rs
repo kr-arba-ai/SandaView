@@ -18,7 +18,8 @@ pub fn image_path_from_args(args: &[String]) -> Option<String> {
         .skip(1)
         .find(|arg| {
             let path = Path::new(arg.as_str());
-            path.is_file() && crate::scanner::is_image_path(path)
+            path.is_file()
+                && (crate::scanner::is_image_path(path) || crate::archive::is_archive_path(path))
         })
         .cloned()
 }
