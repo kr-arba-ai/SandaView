@@ -431,6 +431,7 @@
 - Windows MSI 0.1.1 빌드 통과 (4.71 MiB).
 - macOS판은 GitHub Actions에서 universal dmg로 빌드해 v0.1.1 릴리스에 함께 올림.
   0.1.0 릴리스에는 Windows MSI만 남기고 macOS 파일은 제거함.
+- macOS dmg를 v0.1.1 릴리스에 Windows MSI와 함께 게시 완료함.
 
 ### 구현할지 고민 중인 사항
 
