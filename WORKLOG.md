@@ -475,6 +475,7 @@
   메뉴가 열려 있으면 자동 숨김 상단바도 유지됨. macOS는 네이티브 타이틀바 유지.
 - 버전을 0.1.3으로 올리고 Windows MSI(5.02 MiB)/NSIS(3.42 MiB)를 빌드해 이 PC에 설치 확인함.
 - macOS universal dmg는 GitHub Actions로 빌드해 같은 릴리스에 올림.
+- macOS universal dmg(9.24 MiB)를 v0.1.3 릴리스에 Windows MSI/NSIS와 함께 게시 완료함.
 
 ### 구현할지 고민 중인 사항
 
