@@ -8,8 +8,6 @@ import {
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exitApp } from "../lib/exitApp";
 
-const IS_WINDOWS = /Windows/.test(navigator.userAgent);
-
 interface WindowMenuState {
   x: number;
   y: number;
@@ -24,8 +22,7 @@ interface WindowContextMenuOptions {
 }
 
 /**
- * Windows에서 창 전체에서 우클릭했을 때 창 메뉴(최소화/최대화/종료)를 띄웁니다.
- * macOS는 네이티브 타이틀바를 쓰므로 동작하지 않습니다.
+ * 창 전체에서 우클릭했을 때 창 메뉴(최소화/최대화/종료)를 띄웁니다.
  */
 export function useWindowContextMenu(options?: WindowContextMenuOptions) {
   const [menu, setMenu] = useState<WindowMenuState | null>(null);
@@ -63,7 +60,6 @@ export function useWindowContextMenu(options?: WindowContextMenuOptions) {
   }, [menu, closeMenu]);
 
   const handleContextMenu = useCallback((event: ReactMouseEvent) => {
-    if (!IS_WINDOWS) return;
     // 이름 수정 같은 입력칸에서는 기본 편집 메뉴를 둡니다.
     if ((event.target as HTMLElement).closest("input, textarea, [contenteditable='true']")) {
       return;
