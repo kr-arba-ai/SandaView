@@ -6,6 +6,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import ThumbnailGrid from "./components/ThumbnailGrid";
 import BookmarkPanel from "./components/BookmarkPanel";
 import ConfirmModal from "./components/ConfirmModal";
+import { useWindowContextMenu } from "./components/WindowContextMenu";
 import Viewer from "./components/Viewer";
 import CenterToast from "./components/CenterToast";
 import ArchiveExtractModal, {
@@ -84,6 +85,7 @@ export default function App() {
   const [showClearThumbnailConfirm, setShowClearThumbnailConfirm] = useState(false);
   const [highlightBookmarkPath, setHighlightBookmarkPath] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
+  const windowMenu = useWindowContextMenu();
 
   useEffect(() => {
     return () => {
@@ -484,6 +486,7 @@ export default function App() {
     >
       <header
         className="toolbar"
+        onContextMenu={windowMenu.handleContextMenu}
         {...(IS_WINDOWS ? { "data-tauri-drag-region": "deep" } : {})}
       >
         <div className="brand">
@@ -564,6 +567,8 @@ export default function App() {
           ) : null}
         </div>
       </header>
+
+      {windowMenu.menuElement}
 
       {errorMessage && <div className="error">{errorMessage}</div>}
 

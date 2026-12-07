@@ -551,6 +551,31 @@ button.large {
   background-color: #e85a5a;
 }
 
+.window-context-menu {
+  position: fixed;
+  z-index: 300;
+  min-width: 148px;
+  padding: 4px;
+  border-radius: 8px;
+  background-color: #262626;
+  border: 1px solid #4a4a4a;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.window-context-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  padding: 7px 10px;
+}
+
+.window-context-menu button:hover {
+  background-color: #383838;
+}
+
 /* 뷰어 모드 메뉴 (뷰어 모드 버튼 드롭다운) */
 
 .viewer-mode-wrap {

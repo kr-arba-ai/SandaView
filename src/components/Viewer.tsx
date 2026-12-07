@@ -245,6 +245,8 @@ export default function Viewer({
   const [isTopBarHovered, setIsTopBarHovered] = useState(false);
   /** 뷰어 모드 메뉴가 열려 있으면 상단바를 계속 보여줍니다. */
   const [isViewerModeMenuPinned, setIsViewerModeMenuPinned] = useState(false);
+  /** 창 우클릭 메뉴가 열려 있으면 상단바를 계속 보여줍니다. */
+  const [isWindowMenuPinned, setIsWindowMenuPinned] = useState(false);
   const [showInfoBar, setShowInfoBar] = useState<boolean>(() => loadShowInfoBar());
   const [showNavigator, setShowNavigator] = useState<boolean>(() => loadShowNavigator());
   const [escapeExitsApp, setEscapeExitsApp] = useState<boolean>(() => loadEscapeExitsApp());
@@ -1022,12 +1024,13 @@ export default function Viewer({
   return (
     <div
       className={`viewer${hideTopBar ? " auto-hide-topbar" : ""}${
-        isTopBarHovered || isViewerModeMenuPinned ? " topbar-visible" : ""
+        isTopBarHovered || isViewerModeMenuPinned || isWindowMenuPinned ? " topbar-visible" : ""
       }`}
       onMouseMove={handleViewerMouseMove}
       onMouseLeave={() => {
         setIsTopBarHovered(false);
         setIsViewerModeMenuPinned(false);
+        setIsWindowMenuPinned(false);
       }}
       onPointerDown={handleSideButtonPointerDown}
       style={{ "--topbar-height": `${topBarHeight}px` } as CSSProperties}
@@ -1069,6 +1072,7 @@ export default function Viewer({
         extensionStatusTitle={extensionStatusTitle}
         onExtensionAssociationClick={onExtensionAssociationClick}
         onViewerModeMenuOpenChange={setIsViewerModeMenuPinned}
+        onWindowMenuOpenChange={setIsWindowMenuPinned}
         viewerModeEnabled={viewerModeEnabled}
         onViewerModeEnabledChange={setViewerModeEnabled}
         pageMode={pageMode}
