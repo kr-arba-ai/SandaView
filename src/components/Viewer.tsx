@@ -53,6 +53,7 @@ import {
   type PageMode,
 } from "../lib/viewerSettings";
 import ViewerToolbar from "./ViewerToolbar";
+import { useWindowContextMenu } from "./WindowContextMenu";
 import { exitApp } from "../lib/exitApp";
 import { needsPreviewConversion, toSandaAssetUrl } from "../lib/imageFiles";
 import ViewerInfo from "./ViewerInfo";
@@ -245,8 +246,19 @@ export default function Viewer({
   const [isTopBarHovered, setIsTopBarHovered] = useState(false);
   /** 뷰어 모드 메뉴가 열려 있으면 상단바를 계속 보여줍니다. */
   const [isViewerModeMenuPinned, setIsViewerModeMenuPinned] = useState(false);
-  /** 창 우클릭 메뉴가 열려 있으면 상단바를 계속 보여줍니다. */
-  const [isWindowMenuPinned, setIsWindowMenuPinned] = useState(false);
+  /** 창 우클릭 메뉴입니다. 열려 있으면 상단바를 계속 보여줍니다. 본 이미지에서는 복사 항목을 함께 띄웁니다. */
+  const windowMenu = useWindowContextMenu({
+    getImageCopyPath: (target) =>
+      target.closest(".viewer-img") ? (image?.path ?? null) : null,
+    onCopyImage: async (path) => {
+      try {
+        await invoke("copy_image_to_clipboard", { path });
+        showToastMessage("복사 되었습니다");
+      } catch {
+        showToastMessage("복사에 실패했습니다");
+      }
+    },
+  });
   const [showInfoBar, setShowInfoBar] = useState<boolean>(() => loadShowInfoBar());
   const [showNavigator, setShowNavigator] = useState<boolean>(() => loadShowNavigator());
   const [escapeExitsApp, setEscapeExitsApp] = useState<boolean>(() => loadEscapeExitsApp());
@@ -1024,14 +1036,14 @@ export default function Viewer({
   return (
     <div
       className={`viewer${hideTopBar ? " auto-hide-topbar" : ""}${
-        isTopBarHovered || isViewerModeMenuPinned || isWindowMenuPinned ? " topbar-visible" : ""
+        isTopBarHovered || isViewerModeMenuPinned || windowMenu.isOpen ? " topbar-visible" : ""
       }`}
       onMouseMove={handleViewerMouseMove}
       onMouseLeave={() => {
         setIsTopBarHovered(false);
         setIsViewerModeMenuPinned(false);
-        setIsWindowMenuPinned(false);
       }}
+      onContextMenu={windowMenu.handleContextMenu}
       onPointerDown={handleSideButtonPointerDown}
       style={{ "--topbar-height": `${topBarHeight}px` } as CSSProperties}
     >
@@ -1072,7 +1084,6 @@ export default function Viewer({
         extensionStatusTitle={extensionStatusTitle}
         onExtensionAssociationClick={onExtensionAssociationClick}
         onViewerModeMenuOpenChange={setIsViewerModeMenuPinned}
-        onWindowMenuOpenChange={setIsWindowMenuPinned}
         viewerModeEnabled={viewerModeEnabled}
         onViewerModeEnabledChange={setViewerModeEnabled}
         pageMode={pageMode}
@@ -1088,6 +1099,8 @@ export default function Viewer({
         spreadRatio={spreadRatio}
         onSpreadRatioChange={setSpreadRatio}
       />
+
+      {windowMenu.menuElement}
 
       <div className="viewer-stage" ref={stageRef}>
         {viewerModeEnabled ? (

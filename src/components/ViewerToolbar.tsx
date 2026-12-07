@@ -3,7 +3,6 @@ import type { FitMode } from "../lib/viewerMath";
 import type { PageMode } from "../lib/viewerSettings";
 import type { ExtensionStatusKind } from "../hooks/useExtensionAssociation";
 import ExtensionStatusButton from "./ExtensionStatusButton";
-import { useWindowContextMenu } from "./WindowContextMenu";
 
 /** 뷰어 모드 메뉴의 분할 버튼 행입니다. */
 function SegmentRow({
@@ -65,8 +64,6 @@ interface ViewerToolbarProps {
   onExtensionAssociationClick: () => void;
   /** 뷰어 모드 메뉴가 열려 있는지 알립니다. (상단바 숨김 중에도 메뉴를 유지하기 위함) */
   onViewerModeMenuOpenChange?: (open: boolean) => void;
-  /** 창 우클릭 메뉴가 열려 있는지 알립니다. (상단바 숨김 중에도 메뉴를 유지하기 위함) */
-  onWindowMenuOpenChange?: (open: boolean) => void;
   /* --- 뷰어 모드(페이지 보기) 설정 --- */
   viewerModeEnabled: boolean;
   onViewerModeEnabledChange: (enabled: boolean) => void;
@@ -109,7 +106,6 @@ export default function ViewerToolbar({
   extensionStatusTitle,
   onExtensionAssociationClick,
   onViewerModeMenuOpenChange,
-  onWindowMenuOpenChange,
   viewerModeEnabled,
   onViewerModeEnabledChange,
   pageMode,
@@ -127,12 +123,6 @@ export default function ViewerToolbar({
 }: ViewerToolbarProps) {
   const [isViewerModeMenuOpen, setIsViewerModeMenuOpen] = useState(false);
   const viewerModeWrapRef = useRef<HTMLDivElement | null>(null);
-  const windowMenu = useWindowContextMenu();
-
-  useEffect(() => {
-    onWindowMenuOpenChange?.(windowMenu.isOpen);
-  }, [windowMenu.isOpen, onWindowMenuOpenChange]);
-
   useEffect(() => {
     if (!isViewerModeMenuOpen) return undefined;
 
@@ -171,12 +161,10 @@ export default function ViewerToolbar({
     : "뷰어 모드 꺼짐 — 일반 뷰어";
 
   return (
-    <>
-      <header
-        className="viewer-toolbar"
-        onContextMenu={windowMenu.handleContextMenu}
-        {...(IS_WINDOWS ? { "data-tauri-drag-region": "deep" } : {})}
-      >
+    <header
+      className="viewer-toolbar"
+      {...(IS_WINDOWS ? { "data-tauri-drag-region": "deep" } : {})}
+    >
       <span className="viewer-title">{fileName}</span>
       <span className="viewer-counter">
         {currentIndex + 1} / {totalCount}
@@ -441,8 +429,6 @@ export default function ViewerToolbar({
           ESC 종료
         </label>
       </div>
-      </header>
-      {windowMenu.menuElement}
-    </>
+    </header>
   );
 }

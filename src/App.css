@@ -576,6 +576,12 @@ button.large {
   background-color: #383838;
 }
 
+.window-menu-separator {
+  height: 1px;
+  margin: 4px 2px;
+  background-color: #3d3d3d;
+}
+
 /* 뷰어 모드 메뉴 (뷰어 모드 버튼 드롭다운) */
 
 .viewer-mode-wrap {

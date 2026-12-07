@@ -85,7 +85,6 @@ export default function App() {
   const [showClearThumbnailConfirm, setShowClearThumbnailConfirm] = useState(false);
   const [highlightBookmarkPath, setHighlightBookmarkPath] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
-  const windowMenu = useWindowContextMenu();
 
   useEffect(() => {
     return () => {
@@ -131,6 +130,19 @@ export default function App() {
     // 연달아 눌러도 토스트 타이머가 새로 시작되도록 nonce를 함께 저장합니다.
     setToast({ text, nonce: Date.now() });
   }, []);
+
+  const windowMenu = useWindowContextMenu({
+    // 카드 위에서 우클릭하면 이미지 복사 항목을 함께 보여줍니다.
+    getImageCopyPath: (target) => target.closest(".card")?.getAttribute("title") ?? null,
+    onCopyImage: async (path) => {
+      try {
+        await invoke("copy_image_to_clipboard", { path });
+        showToastMessage("복사 되었습니다");
+      } catch {
+        showToastMessage("복사에 실패했습니다");
+      }
+    },
+  });
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -477,6 +489,7 @@ export default function App() {
   return (
     <div
       className="app"
+      onContextMenu={windowMenu.handleContextMenu}
       onPointerDown={(event) => {
         // 오래 남아 있는 텍스트 선택을 클릭 한 번으로 지웁니다. (이름 수정 입력은 제외)
         if (!(event.target as HTMLElement).closest("input, textarea")) {
@@ -486,7 +499,6 @@ export default function App() {
     >
       <header
         className="toolbar"
-        onContextMenu={windowMenu.handleContextMenu}
         {...(IS_WINDOWS ? { "data-tauri-drag-region": "deep" } : {})}
       >
         <div className="brand">
