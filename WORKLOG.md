@@ -477,6 +477,21 @@
 - macOS universal dmg는 GitHub Actions로 빌드해 같은 릴리스에 올림.
 - macOS universal dmg(9.24 MiB)를 v0.1.3 릴리스에 Windows MSI/NSIS와 함께 게시 완료함.
 
+### 바로가기 아이콘 수정 / 0.1.4
+
+- 업데이트 후 작업 표시줄에 고정한 앱 아이콘이 흰 문서로 보이는 문제를 확인함.
+  원인은 MSI가 시작 메뉴 바로가기의 아이콘을 `C:\Windows\Installer\{ProductCode}\ProductIcon`
+  (Windows Installer 캐시)으로 지정하는데, 업그레이드 때 이전 ProductCode의 캐시가 지워지면서
+  그 경로를 복사해 둔 작업 표시줄 고정 아이콘이 빈 아이콘으로 남는 것이었음.
+- 이 PC에 이미 흰 문서로 남아 있던 작업 표시줄 고정 아이콘의 IconLocation을
+  `C:\Program Files\Sanda View\sanda-view.exe,0`으로 바꿔 즉시 복구함.
+- 재발 방지를 위해 `src-tauri/wix/main.wxs` 커스텀 WiX 템플릿을 추가함.
+  시작 메뉴 바로가기에서 `Icon="ProductIcon"`을 빼서 앱 실행 파일의 아이콘을 쓰게 함.
+  이제 업데이트해도 바로가기와 작업 표시줄 고정 아이콘이 유지됨.
+- 버전을 0.1.4로 올리고 Windows MSI/NSIS와 macOS universal dmg를 다시 빌드해 릴리스에 올림.
+- Windows MSI 5.02 MiB / NSIS 3.41 MiB / macOS universal dmg 9.24 MiB를 v0.1.4 릴리스에 게시 완료함.
+- 설치 후 시작 메뉴·바탕화면 바로가기와 작업 표시줄 고정 아이콘이 실행 파일 아이콘(`,0`)을 쓰는 것을 확인함.
+
 ### 구현할지 고민 중인 사항
 
 - 검색/필터, 즐겨찾기·태그 (SQLite): 지금은 필요하지 않아 보류 (정렬 방향은 0.1.2에 구현됨)
