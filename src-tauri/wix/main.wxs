@@ -182,7 +182,7 @@
                  Without RegisteredApplications + Capabilities the app is not listed in
                  Settings > Default apps and file associations fall back to other apps. -->
             <Component Id="AppRegistration" Guid="*">
-                <RegistryKey Root="HKLM" Key="Software\\Classes\\Applications\\sanda-view.exe">
+                <RegistryKey Root="HKLM" Key="Software\Classes\Applications\sanda-view.exe">
                     <RegistryValue Type="string" Value="{{product_name}}" KeyPath="yes" />
                     <RegistryValue Type="string" Name="FriendlyAppName" Value="{{product_name}}" />
                     <RegistryKey Key="DefaultIcon">
@@ -201,17 +201,17 @@
                 </RegistryKey>
                 {{#each file_associations as |association| ~}}
                 {{#each association.ext as |ext| ~}}
-                <RegistryKey Root="HKLM" Key="Software\\Classes\\{{../../product_name}}.{{ext}}\\DefaultIcon">
+                <RegistryKey Root="HKLM" Key="Software\Classes\{{../../product_name}}.{{ext}}\DefaultIcon">
                     <RegistryValue Type="string" Value="&quot;[!Path]&quot;,0" />
                 </RegistryKey>
-                <RegistryKey Root="HKLM" Key="Software\\Classes\\.{{ext}}\\OpenWithProgids">
+                <RegistryKey Root="HKLM" Key="Software\Classes\.{{ext}}\OpenWithProgids">
                     <RegistryValue Type="string" Name="{{../../product_name}}.{{ext}}" Value="" />
                 </RegistryKey>
                 {{/each~}}
                 {{/each~}}
             </Component>
             <Component Id="AppCapabilities" Guid="*">
-                <RegistryKey Root="HKLM" Key="Software\\{{manufacturer}}\\{{product_name}}\\Capabilities">
+                <RegistryKey Root="HKLM" Key="Software\{{manufacturer}}\{{product_name}}\Capabilities">
                     <RegistryValue Name="ApplicationName" Type="string" Value="{{product_name}}" KeyPath="yes" />
                     <RegistryValue Name="ApplicationDescription" Type="string" Value="{{product_name}} image viewer" />
                     <RegistryKey Key="FileAssociations">
@@ -222,7 +222,7 @@
                         {{/each~}}
                     </RegistryKey>
                 </RegistryKey>
-                <RegistryValue Root="HKLM" Key="Software\\RegisteredApplications" Name="{{product_name}}" Type="string" Value="Software\\{{manufacturer}}\\{{product_name}}\\Capabilities" />
+                <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="{{product_name}}" Type="string" Value="Software\{{manufacturer}}\{{product_name}}\Capabilities" />
             </Component>
             {{#each binaries as |bin| ~}}
             <Component Id="{{ bin.id }}" Guid="{{bin.guid}}" Win64="$(var.Win64)">
