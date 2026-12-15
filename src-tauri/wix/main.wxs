@@ -178,6 +178,52 @@
                 {{/each~}}
                 {{/each~}}
             </Component>
+            <!-- Windows 'Default apps' / 'Open with' registration.
+                 Without RegisteredApplications + Capabilities the app is not listed in
+                 Settings > Default apps and file associations fall back to other apps. -->
+            <Component Id="AppRegistration" Guid="*">
+                <RegistryKey Root="HKLM" Key="Software\\Classes\\Applications\\sanda-view.exe">
+                    <RegistryValue Type="string" Value="{{product_name}}" KeyPath="yes" />
+                    <RegistryValue Type="string" Name="FriendlyAppName" Value="{{product_name}}" />
+                    <RegistryKey Key="DefaultIcon">
+                        <RegistryValue Type="string" Value="&quot;[!Path]&quot;,0" />
+                    </RegistryKey>
+                    <RegistryKey Key="shell\open\command">
+                        <RegistryValue Type="string" Value="&quot;[!Path]&quot; &quot;%1&quot;" />
+                    </RegistryKey>
+                    <RegistryKey Key="SupportedTypes">
+                        {{#each file_associations as |association| ~}}
+                        {{#each association.ext as |ext| ~}}
+                        <RegistryValue Type="string" Name=".{{ext}}" Value="" />
+                        {{/each~}}
+                        {{/each~}}
+                    </RegistryKey>
+                </RegistryKey>
+                {{#each file_associations as |association| ~}}
+                {{#each association.ext as |ext| ~}}
+                <RegistryKey Root="HKLM" Key="Software\\Classes\\{{../../product_name}}.{{ext}}\\DefaultIcon">
+                    <RegistryValue Type="string" Value="&quot;[!Path]&quot;,0" />
+                </RegistryKey>
+                <RegistryKey Root="HKLM" Key="Software\\Classes\\.{{ext}}\\OpenWithProgids">
+                    <RegistryValue Type="string" Name="{{../../product_name}}.{{ext}}" Value="" />
+                </RegistryKey>
+                {{/each~}}
+                {{/each~}}
+            </Component>
+            <Component Id="AppCapabilities" Guid="*">
+                <RegistryKey Root="HKLM" Key="Software\\{{manufacturer}}\\{{product_name}}\\Capabilities">
+                    <RegistryValue Name="ApplicationName" Type="string" Value="{{product_name}}" KeyPath="yes" />
+                    <RegistryValue Name="ApplicationDescription" Type="string" Value="{{product_name}} image viewer" />
+                    <RegistryKey Key="FileAssociations">
+                        {{#each file_associations as |association| ~}}
+                        {{#each association.ext as |ext| ~}}
+                        <RegistryValue Name=".{{ext}}" Type="string" Value="{{../../product_name}}.{{ext}}" />
+                        {{/each~}}
+                        {{/each~}}
+                    </RegistryKey>
+                </RegistryKey>
+                <RegistryValue Root="HKLM" Key="Software\\RegisteredApplications" Name="{{product_name}}" Type="string" Value="Software\\{{manufacturer}}\\{{product_name}}\\Capabilities" />
+            </Component>
             {{#each binaries as |bin| ~}}
             <Component Id="{{ bin.id }}" Guid="{{bin.guid}}" Win64="$(var.Win64)">
                 <File Id="Bin_{{ bin.id }}" Source="{{bin.path}}" KeyPath="yes"/>
@@ -253,6 +299,8 @@
                 Absent="disallow">
 
             <ComponentRef Id="RegistryEntries"/>
+            <ComponentRef Id="AppRegistration"/>
+            <ComponentRef Id="AppCapabilities"/>
 
             {{#each resource_file_ids as |resource_file_id| ~}}
                 <ComponentRef Id="{{ resource_file_id }}"/>
