@@ -52,18 +52,18 @@
     <div class="wrap">
       <header>
         <h1>Sanda View 작업 정리</h1>
-        <p class="muted">작업 중 지시사항과 반영된 작업사항을 정리한 문서입니다. (2026-12-11)</p>
+        <p class="muted">작업 중 지시사항과 반영된 작업사항을 정리한 문서입니다. (2026-12-15)</p>
         <div class="cards">
           <div class="card"><strong>플랫폼</strong>Windows 10/11 · macOS</div>
           <div class="card"><strong>기술 스택</strong>Tauri 2 + Rust + React/TypeScript</div>
-          <div class="card"><strong>현재 버전</strong>v0.1.4 (MSI · macOS dmg 배포)</div>
-          <div class="card"><strong>MSI 크기</strong>5.02 MiB</div>
+          <div class="card"><strong>현재 버전</strong>v0.1.5 (MSI · macOS dmg 배포)</div>
+          <div class="card"><strong>MSI 크기</strong>5.04 MiB</div>
         </div>
         <p>
           저장소: <a href="https://github.com/kr-arba-ai/SandaView">github.com/kr-arba-ai/SandaView</a><br />
-          릴리스: <a href="https://github.com/kr-arba-ai/SandaView/releases/tag/v0.1.4">v0.1.4</a> ·
-          <a href="https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.4/Sanda.View_0.1.4_x64_en-US.msi">MSI 다운로드</a> ·
-          <a href="https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.4/Sanda.View_0.1.4_universal.dmg">macOS dmg 다운로드</a>
+          릴리스: <a href="https://github.com/kr-arba-ai/SandaView/releases/tag/v0.1.5">v0.1.5</a> ·
+          <a href="https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.5/Sanda.View_0.1.5_x64_en-US.msi">MSI 다운로드</a> ·
+          <a href="https://github.com/kr-arba-ai/SandaView/releases/download/v0.1.5/Sanda.View_0.1.5_universal.dmg">macOS dmg 다운로드</a>
         </p>
       </header>
 
@@ -117,6 +117,7 @@
         <tr><td>상단바 숨김 중 메뉴 유지</td><td>뷰어 모드 메뉴가 열린 동안 상단바가 사라지지 않게 고정 표시하도록 수정함.</td></tr>
         <tr><td>창 우클릭 메뉴</td><td>창 전체에서 (Windows/macOS) 우클릭하면 최소화/최대화(복원)/종료 메뉴를 띄우고, 이미지 위에서는 이미지 복사 항목도 함께 표시함. 메뉴가 열려 있으면 상단바도 유지됨.</td></tr>
         <tr><td>앱 아이콘이 흰 문서로 바뀜</td><td>업데이트 후 작업 표시줄 고정 아이콘이 흰 문서가 되는 원인(MSI 바로가기가 Windows Installer 캐시 아이콘을 가리킴)을 확인해 수정함. 설치 템플릿이 실행 파일 아이콘을 쓰도록 바꾸고 0.1.4로 다시 빌드.</td></tr>
+        <tr><td>파일 연결이 며칠 지나면 풀리는 것 같음</td><td>사용자 기본 앱(UserChoice)이 Photos로 남아 있고 Sanda View는 최근에 연 앱 목록으로만 열리는 상태임을 확인. Windows 기본 앱에 정식 등록(Capabilities/RegisteredApplications, Applications\sanda-view.exe, ProgId DefaultIcon, OpenWithProgids)하도록 설치 템플릿을 보강하고 0.1.5로 빌드·설치해 등록을 확인함.</td></tr>
       </table>
 
       <h2>2. 작업 타임라인</h2>
@@ -191,6 +192,16 @@
         <li>버전을 0.1.4로 올리고 Windows MSI/NSIS와 macOS universal dmg를 다시 빌드해 릴리스에 올림. MSI 5.02 MiB / NSIS 3.41 MiB / dmg 9.24 MiB.</li>
       </ul>
 
+      <h3>파일 연결 등록과 0.1.5</h3>
+      <ul>
+        <li>파일 연결이 풀리는 것처럼 보이는 문제를 확인함. 실제 사용자 기본 앱(UserChoice)은 Photos로 남아 있었고, Sanda View는 '최근에 연 앱' 목록으로만 간헐적으로 열림.</li>
+        <li>원인은 Sanda View가 Windows 기본 앱에 정식 등록(`RegisteredApplications`/`Capabilities`)되어 있지 않아 설정의 기본 앱 목록에 나타나지 않던 것.</li>
+        <li>커스텀 WiX 템플릿에 Capabilities·RegisteredApplications, `Applications\sanda-view.exe`, 확장자별 ProgId DefaultIcon과 OpenWithProgids 등록을 추가함. 핸들바 이스케이프로 깨지는 레지스트리 경로를 수정하고 생성된 WiX에 `{{` 잔여·이중 백슬래시가 없는지 확인함.</li>
+        <li>버전을 0.1.4에서 0.1.5로 올리고 Windows MSI/NSIS를 빌드함(MSI 5.04 MiB / NSIS 3.41 MiB). 0.1.5 MSI 설치 후 RegisteredApplications, Capabilities의 파일 연결 40개, `Applications\sanda-view.exe`, ProgId DefaultIcon, OpenWithProgids 등록을 확인함.</li>
+        <li>사용자 기본 앱(UserChoice)은 아직 Photos를 가리키므로, 설정 → 기본 앱의 Sanda View 페이지에서 한 번 선택하면 됨. 앱의 파일 연결 버튼이 이 전용 페이지를 열 수 있게 됨.</li>
+        <li>macOS는 arm64 러너 대기열 혼잡으로 빌드가 지연되어 `macos-15-intel` 러너로 빌드·성공함. universal dmg 9.28 MiB를 v0.1.5 릴리스에 게시함(MSI 5.04 MiB / NSIS 3.41 MiB / dmg 9.28 MiB).</li>
+      </ul>
+
       <h2>3. 검증 결과</h2>
       <table>
         <tr><th>항목</th><th>결과</th></tr>
@@ -201,8 +212,10 @@
         <tr><td>RAW 샘플</td><td>Canon CR2/DNG 표시 확인. Blackmagic DNG는 변환 실패 시 플레이스홀더 표시</td></tr>
         <tr><td>대량 폴더</td><td>PNG 4202장 폴더에서 콜드 캐시 테스트. 첫 화면 썸네일이 약 1~2초 안에 나타나고 빠르게 내린 뒤 멈춘 위치도 로딩됨</td></tr>
         <tr><td>압축 추출 테스트</td><td><code>cargo test archive::</code> 12개 통과 — ZIP(자연 순서·AppleDouble 제외·store/deflate/bzip2/zstd/LZMA 방식·ZIP64), 암호 ZIP/7z(없음·틀림·맞음), TAR 전 변형(.tar/.gz/.xz/.zst/.bz2), 단일 압축, 경로 탈출 차단</td></tr>
-        <tr><td>MSI</td><td><code>Sanda View_0.1.2_x64_en-US.msi</code> 생성 (5.02 MiB), NSIS 설치 프로그램 3.41 MiB</td></tr>
+        <tr><td>MSI (0.1.5)</td><td><code>Sanda View_0.1.5_x64_en-US.msi</code> 생성 (5.04 MiB), NSIS 설치 프로그램 3.41 MiB</td></tr>
         <tr><td>바로가기 아이콘 (0.1.4)</td><td>시작 메뉴·바탕화면 바로가기가 <code>,0</code>(실행 파일 아이콘)을 쓰고, 작업 표시줄 고정 아이콘이 정상 표시되는 것을 설치 후 확인</td></tr>
+        <tr><td>기본 앱 등록 (0.1.5)</td><td>MSI 설치 후 <code>RegisteredApplications</code>의 <code>Sanda View</code>, Capabilities의 파일 연결 40개, <code>Applications\sanda-view.exe</code>, ProgId <code>DefaultIcon</code>, <code>OpenWithProgids</code> 등록을 확인. 설치본 0.1.5 실행 확인</td></tr>
+        <tr><td>macOS dmg (0.1.5)</td><td>GitHub Actions <code>macos-15-intel</code> 러너에서 universal 빌드 성공. <code>Sanda View_0.1.5_universal.dmg</code> 9.28 MiB를 릴리스에 게시 확인</td></tr>
       </table>
 
       <h2>4. 스크린샷</h2>

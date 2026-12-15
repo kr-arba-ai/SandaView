@@ -492,6 +492,40 @@
 - Windows MSI 5.02 MiB / NSIS 3.41 MiB / macOS universal dmg 9.24 MiB를 v0.1.4 릴리스에 게시 완료함.
 - 설치 후 시작 메뉴·바탕화면 바로가기와 작업 표시줄 고정 아이콘이 실행 파일 아이콘(`,0`)을 쓰는 것을 확인함.
 
+### 파일 연결 등록 수정 / 0.1.5
+
+- 파일 연결이 며칠 지나면 풀리는 것처럼 보이는 문제를 확인함.
+  실제 사용자 기본 앱(UserChoice)은 11월 7일 이후 Microsoft Photos로 남아 있었고,
+  Sanda View는 '최근에 연 앱' 목록을 통해 간헐적으로만 열려 확장자·타이밍에 따라
+  앱 선택 창이 뜨거나 앱 상단의 연결 표시와 실제 동작이 어긋났음.
+- 원인: 기본 WiX 템플릿은 ProgId만 등록하고 `RegisteredApplications`/`Capabilities`와
+  `Applications\sanda-view.exe`를 등록하지 않아 Windows 기본 앱 목록에 Sanda View가 나오지 않았음.
+- 커스텀 WiX 템플릿에 다음을 추가함:
+  - `Software\Sanda\Sanda View\Capabilities`(ApplicationName/FileAssociations)와 `Software\RegisteredApplications` 등록
+  - `Software\Classes\Applications\sanda-view.exe`(FriendlyAppName, DefaultIcon, shell\open\command, SupportedTypes)
+  - 확장자별 ProgId `DefaultIcon`과 `.ext\OpenWithProgids` 항목
+- WiX 템플릿은 핸들바(`{{...}}`) 표현식 바로 앞의 백슬래시가 이스케이프로 사라지거나
+  경로가 `\\`로 중복되는 문제가 있어, 경로 구분자는 기존 템플릿처럼 `\\{{...}}` 형태로
+  쓰고 마지막 경로 검증(`{{` 잔여 0개, 이중 백슬래시 0개) 후 빌드함.
+- 버전을 0.1.5로 올리고 Windows MSI/NSIS를 다시 빌드함: MSI 5,279,744 bytes(5.04 MiB),
+  NSIS 3,580,074 bytes(3.41 MiB). v0.1.5 릴리스에 Windows 자산을 먼저 게시함.
+- 0.1.5 MSI 설치 후 다음을 확인함(설치 버전 0.1.5, 실행 정상):
+  - `HKLM\SOFTWARE\RegisteredApplications`의 `Sanda View` →
+    `Software\sanda\Sanda View\Capabilities`
+  - Capabilities의 `ApplicationName=Sanda View`, `FileAssociations` 40개
+  - `HKCR\Applications\sanda-view.exe`(FriendlyAppName, DefaultIcon, open command, SupportedTypes 40개)
+  - `HKCR\Sanda View.<ext>\DefaultIcon`이 설치된 exe 아이콘을 가리킴
+  - `.jpg`/`.jpeg`/`.png`/`.webp`/`.raw` 등 `OpenWithProgids`에 `Sanda View.<ext>` 포함
+- 사용자 기본 앱(UserChoice)은 여전히 Microsoft Photos를 가리키므로, 실제 기본 앱 전환은
+  사용자가 설정 → 기본 앱의 Sanda View 페이지에서 한 번 선택해야 함.
+  이제 `RegisteredApplications`가 등록되어 앱의 파일 연결 버튼이 Sanda View 전용
+  기본 앱 페이지(`registeredAppMachine=Sanda%20View`)를 열 수 있음.
+- macOS 빌드: `macos-latest`/`macos-15`(arm64) 러너가 15분간 배정되지 않고 취소되는
+  대기열 혼잡이 있어 `macos-15-intel` 러너로 빌드해 성공함(run #19). universal dmg
+  9,725,930 bytes(9.28 MiB)를 받아 v0.1.5 릴리스에 게시함.
+- v0.1.5 릴리스 자산: Windows MSI 5,279,744 bytes(5.04 MiB), NSIS 3,580,074 bytes(3.41 MiB),
+  macOS universal dmg 9,725,930 bytes(9.28 MiB).
+
 ### 구현할지 고민 중인 사항
 
 - 검색/필터, 즐겨찾기·태그 (SQLite): 지금은 필요하지 않아 보류 (정렬 방향은 0.1.2에 구현됨)
